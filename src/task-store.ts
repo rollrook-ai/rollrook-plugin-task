@@ -1,5 +1,5 @@
-import { calendar, events, settings } from "@rollrook/sdk";
-import type { CalendarMove, PluginMessage, SettingValues } from "@rollrook/sdk";
+import { calendar, events, settings } from "@rollrook-ai/sdk";
+import type { CalendarMove, PluginMessage, SettingValues } from "@rollrook-ai/sdk";
 import { CalendarMapping } from "./calendar-mapping.js";
 import { TaskError } from "./task-error.js";
 import type { TaskDocument, TaskOp } from "./task-model.js";

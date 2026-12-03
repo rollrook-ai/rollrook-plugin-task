@@ -10,6 +10,6 @@ Tasks for RollRook: groups of tasks with subtasks to any depth, a compact list i
     npm run build      # dist/, the plugin folder RollRook loads
     npm run pack       # rollrook.tasks-1.0.0.rrplugin
 
-It depends on [@rollrook/sdk](https://github.com/rollrook-ai/rollrook-sdk) and its command line through `file:../rollrook-sdk/...`, so a checkout of the SDK must sit beside this one.
+It depends on [@rollrook-ai/sdk](https://github.com/rollrook-ai/rollrook-sdk) and its command line through `file:../rollrook-sdk/...`, so a checkout of the SDK must sit beside this one.
 
 See the SDK's [protocol](https://github.com/rollrook-ai/rollrook-sdk/blob/main/docs/protocol.md) for how views, calendar items and the assistant's tools work.

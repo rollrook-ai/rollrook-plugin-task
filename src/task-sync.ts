@@ -1,5 +1,5 @@
-import { FailedError, Wire, files, plugin } from "@rollrook/sdk";
-import type { JsonValue, PluginMessage, SettingValues } from "@rollrook/sdk";
+import { FailedError, Wire, files, plugin } from "@rollrook-ai/sdk";
+import type { JsonValue, PluginMessage, SettingValues } from "@rollrook-ai/sdk";
 import { TaskCodec } from "./task-codec.js";
 import { TaskError } from "./task-error.js";
 import type { TaskDocument, TaskOp } from "./task-model.js";

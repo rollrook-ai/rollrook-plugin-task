@@ -1,5 +1,5 @@
-import { events, settings, storage } from "@rollrook/sdk";
-import type { JsonValue, PluginMessage, SettingValues } from "@rollrook/sdk";
+import { events, settings, storage } from "@rollrook-ai/sdk";
+import type { JsonValue, PluginMessage, SettingValues } from "@rollrook-ai/sdk";
 import { TaskError } from "./task-error.js";
 import type { TaskDocument, TaskOp } from "./task-model.js";
 import { TaskModel } from "./task-model.js";

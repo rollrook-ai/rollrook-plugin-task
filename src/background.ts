@@ -1,11 +1,11 @@
-import { assistant } from "@rollrook/sdk";
-import type { JsonObject } from "@rollrook/sdk";
+import { assistant } from "@rollrook-ai/sdk";
+import type { JsonObject } from "@rollrook-ai/sdk";
 import manifest from "../rollrook-plugin.json";
 import { TaskStore } from "./task-store.js";
 import { TaskTools } from "./task-tools.js";
 
 if (import.meta.env.DEV) {
-    const { MockHost } = await import("@rollrook/sdk/mock");
+    const { MockHost } = await import("@rollrook-ai/sdk/mock");
     MockHost.install({ manifest });
 }
 

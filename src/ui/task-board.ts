@@ -1,5 +1,5 @@
-import { settings, storage, ui } from "@rollrook/sdk";
-import type { JsonValue } from "@rollrook/sdk";
+import { settings, storage, ui } from "@rollrook-ai/sdk";
+import type { JsonValue } from "@rollrook-ai/sdk";
 import { TaskClient } from "../task-client.js";
 import { TaskError } from "../task-error.js";
 import type { TaskFilterKind, TaskScope, TaskSection } from "../task-filter.js";

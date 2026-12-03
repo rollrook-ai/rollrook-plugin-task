@@ -1,5 +1,5 @@
-import type { JsonObject, ToolResult } from "@rollrook/sdk";
-import { InvalidParamsError } from "@rollrook/sdk";
+import type { JsonObject, ToolResult } from "@rollrook-ai/sdk";
+import { InvalidParamsError } from "@rollrook-ai/sdk";
 import { beforeEach, describe, expect, it } from "vitest";
 import manifest from "../rollrook-plugin.json";
 import { TaskError } from "../src/task-error.js";

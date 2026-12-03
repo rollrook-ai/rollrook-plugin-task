@@ -1,4 +1,4 @@
-import type { CalendarItem, CalendarMove } from "@rollrook/sdk";
+import type { CalendarItem, CalendarMove } from "@rollrook-ai/sdk";
 import type { Task, TaskChanges, TaskDocument } from "./task-model.js";
 import { TaskModel } from "./task-model.js";
 import { TaskTime } from "./task-time.js";

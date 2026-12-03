@@ -1,7 +1,7 @@
-import "@rollrook/sdk/theme.css";
+import "@rollrook-ai/sdk/theme.css";
 import "./styles/tasks.css";
 import "./styles/page.css";
-import { events, theme } from "@rollrook/sdk";
+import { events, theme } from "@rollrook-ai/sdk";
 import manifest from "../rollrook-plugin.json";
 import { Dom } from "./ui/dom.js";
 import { GroupColumn } from "./ui/group-column.js";
@@ -12,7 +12,7 @@ import { TaskDetailView } from "./ui/task-detail-view.js";
 import { TaskListView } from "./ui/task-list-view.js";
 
 if (import.meta.env.DEV) {
-    const { MockHost } = await import("@rollrook/sdk/mock");
+    const { MockHost } = await import("@rollrook-ai/sdk/mock");
     MockHost.install({ manifest });
 }
 

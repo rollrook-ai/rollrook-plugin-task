@@ -1,5 +1,5 @@
-import { Wire } from "@rollrook/sdk";
-import type { JsonValue } from "@rollrook/sdk";
+import { Wire } from "@rollrook-ai/sdk";
+import type { JsonValue } from "@rollrook-ai/sdk";
 import type { GroupChanges, Task, TaskChanges, TaskDocument, TaskGroup, TaskOp, TaskStatus, TrashEntry } from "./task-model.js";
 import { TaskError } from "./task-error.js";
 import { TaskModel } from "./task-model.js";

@@ -1,5 +1,5 @@
-import { InvalidParamsError } from "@rollrook/sdk";
-import type { JsonObject, JsonValue, ToolPreview, ToolResult } from "@rollrook/sdk";
+import { InvalidParamsError } from "@rollrook-ai/sdk";
+import type { JsonObject, JsonValue, ToolPreview, ToolResult } from "@rollrook-ai/sdk";
 import type { GroupChanges, Task, TaskChanges, TaskDocument, TaskGroup, TaskOp, TaskStatus } from "./task-model.js";
 import { TaskError } from "./task-error.js";
 import { TaskModel } from "./task-model.js";

@@ -1,4 +1,4 @@
-import { RollRookVite } from "@rollrook/plugin-cli/vite";
+import { RollRookVite } from "@rollrook-ai/plugin-cli/vite";
 import { defineConfig } from "vite";
 
 export default defineConfig({
