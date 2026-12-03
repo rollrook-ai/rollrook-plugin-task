@@ -248,7 +248,7 @@ button.new-group:active {
 }
 
 .page .list-scroller {
-    padding: 2px 16px 32px;
+    padding: 0 24px 32px;
 }
 
 /* The open task */

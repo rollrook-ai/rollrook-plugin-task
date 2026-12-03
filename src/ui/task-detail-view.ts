@@ -2,6 +2,7 @@ import type { Task } from "../task-model.js";
 import { TaskModel } from "../task-model.js";
 import { TaskTime } from "../task-time.js";
 import type { TaskBoard } from "./task-board.js";
+import { DateTimePicker } from "./date-time-picker.js";
 import { Dom } from "./dom.js";
 import { Icons } from "./icons.js";
 import { Menu } from "./menu.js";
@@ -171,6 +172,7 @@ export class TaskDetailView {
         }
         Dom.fit(this.title);
         const group = TaskModel.group(tasks, task.group_id);
+        this.panel.style.setProperty("--group", group === undefined ? "var(--rr-accent)" : TaskModel.map_group_colors[group.color]);
         this.group_button.replaceChildren(
             Dom.dot(group === undefined ? "transparent" : TaskModel.map_group_colors[group.color]),
             Dom.element("span", "field-text", group?.title ?? ""),
@@ -189,49 +191,46 @@ export class TaskDetailView {
 
     private fill_time(holder: HTMLElement, task: Task, key: "start" | "due"): void {
         const value = task[key];
-        const is_editing = holder.contains(document.activeElement);
-        if (is_editing && holder.dataset["task"] === task.id) {
-            return;
-        }
-        holder.dataset["task"] = task.id;
-        if (value === null) {
-            const add = Dom.element("button", "field-add", key === "start" ? "Add start" : "Add due date");
-            add.type = "button";
-            add.addEventListener("click", () => {
-                const other = key === "start" ? task.due : task.start;
-                const day = other === null ? TaskTime.day_key(new Date()) : TaskTime.day_of(other);
-                this.board.update_task(task.id, { [key]: day });
-            });
-            holder.replaceChildren(add);
-            return;
-        }
         const now = new Date();
-        const is_overdue = key === "due" && !task.is_done && TaskTime.is_past(value, now);
-        holder.classList.toggle("is-overdue", is_overdue);
-        const date_input = Dom.element("input", "date-input");
-        date_input.type = "date";
-        date_input.value = TaskTime.day_of(value);
-        date_input.setAttribute("aria-label", key === "start" ? "Start date" : "Due date");
-        date_input.required = true;
-        const time_input = Dom.element("input", "time-input");
-        time_input.type = "time";
-        time_input.value = TaskTime.clock_of(value);
-        time_input.setAttribute("aria-label", key === "start" ? "Start time" : "Due time");
-        time_input.title = "Leave empty for the whole day";
-        const commit = (): void => {
-            if (date_input.value === "") {
+        const button = Dom.element("button", value === null ? "field-add" : "field-button time-button");
+        button.type = "button";
+        button.setAttribute("aria-haspopup", "dialog");
+        button.setAttribute("aria-expanded", String(DateTimePicker.is_open_from(holder)));
+        if (value === null) {
+            button.textContent = key === "start" ? "Add start" : "Add due date";
+        } else {
+            const moment = TaskTime.parse(value);
+            const is_overdue = key === "due" && !task.is_done && TaskTime.is_past(value, now);
+            button.classList.toggle("is-overdue", is_overdue);
+            button.append(Dom.element("span", "field-text", TaskTime.field_label(value, now)));
+            if (!moment.is_all_day) {
+                button.append(Dom.element("span", "time-chip", TaskTime.clock_label(moment.date)));
+            }
+        }
+        button.addEventListener("click", () => {
+            const current = TaskModel.task(this.board.document, task.id);
+            if (current === undefined) {
                 return;
             }
-            const next = TaskTime.compose(date_input.value, time_input.value);
-            if (next !== value) {
-                this.board.update_task(task.id, { [key]: next });
-            }
-        };
-        date_input.addEventListener("change", commit);
-        time_input.addEventListener("change", commit);
-        const clear = Dom.icon_button(Icons.CLOSE, key === "start" ? "Remove the start" : "Remove the due date", "icon-button small");
-        clear.addEventListener("click", () => this.board.update_task(task.id, { [key]: null }));
-        holder.replaceChildren(date_input, time_input, clear);
+            const other = key === "start" ? current.due : current.start;
+            DateTimePicker.open(holder, {
+                value: current[key],
+                suggested_day: other === null ? TaskTime.day_key(new Date()) : TaskTime.day_of(other),
+                on_change: (next: string | null) => {
+                    const latest = TaskModel.task(this.board.document, task.id);
+                    if (latest !== undefined && latest[key] !== next) {
+                        this.board.update_task(task.id, { [key]: next });
+                    }
+                },
+            });
+        });
+        const list_children: HTMLElement[] = [button];
+        if (value !== null) {
+            const clear = Dom.icon_button(Icons.CLOSE, key === "start" ? "Remove the start" : "Remove the due date", "icon-button small field-clear");
+            clear.addEventListener("click", () => this.board.update_task(task.id, { [key]: null }));
+            list_children.push(clear);
+        }
+        holder.replaceChildren(...list_children);
     }
 
     private fill_subtasks(task: Task): void {

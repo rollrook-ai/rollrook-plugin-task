@@ -210,6 +210,24 @@ export class TaskTime {
     }
 
     /**
+     * The day of a start or due in the task's panel.
+     *
+     * @param text - a stored time
+     * @param now - the current moment
+     * @returns e.g. `Today`, `Tomorrow`, `Fri, Dec 5`, `Mon, Jan 4, 2027`
+     */
+    static field_label(text: string, now: Date): string {
+        const date = TaskTime.parse(text).date;
+        const label = TaskTime.day_label(date, now);
+        if (label === "Today" || label === "Tomorrow" || label === "Yesterday") {
+            return label;
+        }
+        return date.toLocaleDateString(undefined, date.getFullYear() === now.getFullYear()
+            ? { weekday: "short", month: "short", day: "numeric" }
+            : { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+    }
+
+    /**
      * @param date - a moment
      * @param now - the current moment
      * @returns `Today`, `Tomorrow`, `Yesterday`, a weekday within the coming week, or the date

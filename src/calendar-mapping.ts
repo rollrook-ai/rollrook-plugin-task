@@ -4,12 +4,12 @@ import { TaskModel } from "./task-model.js";
 import { TaskTime } from "./task-time.js";
 
 /**
- * Tasks on RollRook's calendar. A task with a start and a due is a block from
- * one to the other; with a due alone a deadline marker; with a start alone a
- * block of an hour, or of the day. Whole days are all-day items; a due that
- * is a whole day ends the block at the end of that day, as the calendar
- * counts an end as exclusive. Done
- * tasks are drawn as done, or left out when the user hides them.
+ * Tasks on RollRook's calendar. A task from a start to a due on another day,
+ * or over whole days, is one bar in the all-day row across every day it
+ * covers; within one day it is a block on the hours. A due alone is a
+ * deadline marker; a start alone a block of an hour, or of the day. The
+ * calendar counts an end as exclusive, so a bar ends the day after its due.
+ * Done tasks are drawn as done, or left out when the user hides them.
  */
 export class CalendarMapping {
     /** The most items RollRook takes from one plugin. */
@@ -17,6 +17,9 @@ export class CalendarMapping {
 
     /** How long a task with a start and no due is drawn. */
     static readonly START_ONLY_MS = 3_600_000;
+
+    /** A day, for counting whole days between two local midnights. */
+    static readonly DAY_MS = 86_400_000;
 
     /**
      * @param document - the tasks
@@ -78,11 +81,28 @@ export class CalendarMapping {
                 : new Date(start.date.getTime() + CalendarMapping.START_ONLY_MS);
             return CalendarMapping.block(base, start.date, end, start.is_all_day);
         }
-        const due = TaskTime.parse(task.due);
-        if (start.is_all_day && due.is_all_day) {
-            return CalendarMapping.block(base, start.date, TaskTime.add_days(due.date, 1), true);
+        if (CalendarMapping.is_bar(task)) {
+            const first_day = TaskTime.parse(TaskTime.day_of(task.start ?? "")).date;
+            const last_day = TaskTime.parse(TaskTime.day_of(task.due)).date;
+            return CalendarMapping.block(base, first_day, TaskTime.add_days(last_day, 1), true);
         }
-        return CalendarMapping.block(base, start.date, due.is_all_day ? TaskTime.add_days(due.date, 1) : due.date, false);
+        return CalendarMapping.block(base, start.date, TaskTime.parse(task.due).date, false);
+    }
+
+    /**
+     * Whether a task is drawn as a bar across days: it has a start and a due,
+     * and they are on different days or either is a whole day.
+     *
+     * @param task - the task
+     * @returns true for a bar
+     */
+    static is_bar(task: Task): boolean {
+        if (task.start === null || task.due === null) {
+            return false;
+        }
+        const start = TaskTime.parse(task.start);
+        const due = TaskTime.parse(task.due);
+        return start.is_all_day || due.is_all_day || TaskTime.day_key(start.date) !== TaskTime.day_key(due.date);
     }
 
     /**
@@ -94,23 +114,38 @@ export class CalendarMapping {
      */
     static changes(task: Task, move: CalendarMove): TaskChanges {
         const changes: TaskChanges = {};
+        if (CalendarMapping.is_bar(task) && move.start !== undefined && task.start !== null && task.due !== null) {
+            const from_day = TaskTime.parse(TaskTime.day_of(task.start)).date;
+            const to_day = TaskTime.parse(TaskTime.day_of(TaskTime.normalize(move.start))).date;
+            const day_count = Math.round((to_day.getTime() - from_day.getTime()) / CalendarMapping.DAY_MS);
+            if (day_count !== 0) {
+                changes.start = CalendarMapping.shifted(task.start, day_count);
+                changes.due = CalendarMapping.shifted(task.due, day_count);
+            }
+            return changes;
+        }
         if (move.start !== undefined && task.start !== null) {
-            changes.start = CalendarMapping.moved_time(task.start, move.start, 0);
+            changes.start = CalendarMapping.moved_time(task.start, move.start);
         }
         if (move.start !== undefined && move.end !== undefined && task.due !== null) {
-            const is_due_whole_day = TaskTime.parse(task.due).is_all_day;
-            changes.due = CalendarMapping.moved_time(task.due, move.end, is_due_whole_day ? -1 : 0);
+            changes.due = CalendarMapping.moved_time(task.due, move.end);
         }
         if (move.due !== undefined && task.due !== null && task.start === null) {
-            changes.due = CalendarMapping.moved_time(task.due, move.due, 0);
+            changes.due = CalendarMapping.moved_time(task.due, move.due);
         }
         return changes;
     }
 
-    private static moved_time(previous: string, moved: string, day_shift: number): string {
+    private static shifted(text: string, day_count: number): string {
+        const moment = TaskTime.parse(text);
+        const date = TaskTime.add_days(moment.date, day_count);
+        return moment.is_all_day ? TaskTime.day_key(date) : TaskTime.local_text(date);
+    }
+
+    private static moved_time(previous: string, moved: string): string {
         const moment = TaskTime.parse(TaskTime.normalize(moved));
         if (TaskTime.parse(previous).is_all_day) {
-            return TaskTime.day_key(TaskTime.add_days(moment.date, day_shift));
+            return TaskTime.day_key(moment.date);
         }
         return TaskTime.local_text(moment.date);
     }

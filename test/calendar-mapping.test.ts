@@ -35,13 +35,10 @@ describe("CalendarMapping", () => {
         expect(item_of(null, null)).toBeUndefined();
     });
 
-    it("ends a whole-day block on the day after its due", () => {
+    it("draws a task over several days, or over whole days, as one bar ending the day after its due", () => {
         expect(item_of("2026-12-04", "2026-12-06")).toMatchObject({ start: "2026-12-04", end: "2026-12-07", is_all_day: true });
-        expect(item_of("2026-12-04T15:00", "2026-12-06")).toMatchObject({
-            start: "2026-12-04T15:00:00+08:00",
-            end: "2026-12-07T00:00:00+08:00",
-            is_all_day: false,
-        });
+        expect(item_of("2026-12-04T15:00", "2026-12-06T10:00")).toMatchObject({ start: "2026-12-04", end: "2026-12-07", is_all_day: true });
+        expect(item_of("2026-12-04T15:00", "2026-12-04")).toMatchObject({ start: "2026-12-04", end: "2026-12-05", is_all_day: true });
         expect(item_of("2026-12-04", null)).toMatchObject({ start: "2026-12-04", end: "2026-12-05", is_all_day: true });
         expect(item_of("2026-12-04T15:00", null)).toMatchObject({ end: "2026-12-04T16:00:00+08:00" });
     });
@@ -61,10 +58,16 @@ describe("CalendarMapping", () => {
         })).toEqual({ start: "2026-12-08T10:00:00+08:00", due: "2026-12-08T12:00:00+08:00" });
         expect(CalendarMapping.changes(with_times("2026-12-04", "2026-12-06"), {
             id: "timed",
-            start: "2026-12-05T00:00:00+08:00",
-            end: "2026-12-08T00:00:00+08:00",
+            start: "2026-12-05",
+            end: "2026-12-08",
             due: undefined,
         })).toEqual({ start: "2026-12-05", due: "2026-12-07" });
+        expect(CalendarMapping.changes(with_times("2026-12-04T15:00", "2026-12-06T10:00"), {
+            id: "timed",
+            start: "2026-12-02T00:00:00+08:00",
+            end: "2026-12-05T00:00:00+08:00",
+            due: undefined,
+        })).toEqual({ start: "2026-12-02T15:00:00+08:00", due: "2026-12-04T10:00:00+08:00" });
         expect(CalendarMapping.changes(with_times(null, "2026-12-05"), {
             id: "timed",
             start: undefined,

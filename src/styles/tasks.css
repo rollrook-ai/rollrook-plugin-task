@@ -1,6 +1,10 @@
 :root {
-    --row-height: 32px;
-    --indent: 20px;
+    --row-height: 40px;
+    --indent: 22px;
+    --card: var(--rr-surface);
+    --card-line: color-mix(in srgb, var(--rr-text) 7%, transparent);
+    --field-fill: color-mix(in srgb, var(--rr-text) 5%, transparent);
+    --field-fill-focus: color-mix(in srgb, var(--rr-text) 7%, transparent);
     --overdue: #d4343a;
     --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
     --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -109,11 +113,11 @@ button.icon-button .icon {
     display: flex;
     align-items: center;
     gap: 8px;
-    height: 30px;
-    margin-top: 10px;
-    padding: 0 8px;
+    height: 34px;
+    margin-top: 14px;
+    padding: 0 6px;
     color: var(--rr-text);
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 600;
     letter-spacing: 0;
 }
@@ -171,20 +175,45 @@ button.icon-button .icon {
     z-index: 1;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     min-height: var(--row-height);
-    padding: 3px 8px 3px calc(4px + var(--depth, 0) * var(--indent));
-    border-radius: 7px;
+    padding: 4px 12px 4px calc(8px + var(--depth, 0) * var(--indent));
+    background: var(--card);
     outline: none;
     transition: background-color 140ms var(--rr-ease), opacity 160ms var(--rr-ease);
 }
 
+.row::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: calc(56px + var(--depth, 0) * var(--indent));
+    height: 0.5px;
+    background: var(--card-line);
+    pointer-events: none;
+}
+
+.row.is-first {
+    border-top-left-radius: 12px;
+    border-top-right-radius: 12px;
+}
+
+.row.is-last {
+    border-bottom-left-radius: 12px;
+    border-bottom-right-radius: 12px;
+}
+
+.row.is-last::after {
+    display: none;
+}
+
 .row:hover {
-    background: var(--rr-hover);
+    background: color-mix(in srgb, var(--card) 94%, var(--rr-text));
 }
 
 .row.is-selected {
-    background: var(--rr-pressed);
+    background: color-mix(in srgb, var(--card) 88%, var(--group, var(--rr-accent)));
 }
 
 .row.is-dragging {
@@ -201,8 +230,16 @@ button.icon-button .icon {
 }
 
 @keyframes row-glow {
-    0%, 30% { background: color-mix(in srgb, var(--rr-accent) 14%, transparent); }
-    100% { background: var(--rr-pressed); }
+    0%, 30% { background: color-mix(in srgb, var(--card) 76%, var(--group, var(--rr-accent))); }
+    100% { background: color-mix(in srgb, var(--card) 88%, var(--group, var(--rr-accent))); }
+}
+
+.row-body {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
 }
 
 .row-title {
@@ -210,6 +247,7 @@ button.icon-button .icon {
     min-width: 0;
     overflow: hidden;
     color: var(--rr-text);
+    font-size: 13.5px;
     text-overflow: ellipsis;
     white-space: nowrap;
     text-decoration: line-through;
@@ -259,20 +297,20 @@ button.fold.is-empty {
 button.check {
     position: relative;
     flex: none;
-    width: 17px;
-    height: 17px;
+    width: 18px;
+    height: 18px;
     padding: 0;
-    border: 1.5px solid color-mix(in srgb, var(--rr-text) 32%, transparent);
+    border: 1.5px solid color-mix(in srgb, var(--group, var(--rr-text)) 70%, transparent);
     border-radius: 50%;
     background: transparent;
     box-shadow: none;
-    color: var(--rr-on-accent);
+    color: #ffffff;
     transition: border-color 160ms var(--rr-ease), background-color 160ms var(--rr-ease);
 }
 
 button.check:hover {
-    border-color: color-mix(in srgb, var(--rr-text) 60%, transparent);
-    background: var(--rr-hover);
+    border-color: var(--group, var(--rr-text));
+    background: color-mix(in srgb, var(--group, var(--rr-text)) 12%, transparent);
 }
 
 button.check:active {
@@ -291,8 +329,8 @@ button.check .icon {
 }
 
 button.check[aria-checked="true"] {
-    border-color: var(--rr-accent);
-    background: var(--rr-accent);
+    border-color: var(--group, var(--rr-accent));
+    background: var(--group, var(--rr-accent));
 }
 
 button.check[aria-checked="true"] .icon {
@@ -329,12 +367,42 @@ button.check.large {
 .chip {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 5px;
     min-width: 0;
     color: var(--rr-secondary-text);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+}
+
+.date-chip {
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 6px;
+    background: var(--field-fill);
+}
+
+.progress-ring {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    transform: rotate(-90deg);
+}
+
+.progress-track,
+.progress-fill {
+    fill: none;
+    stroke-width: 2;
+}
+
+.progress-track {
+    stroke: color-mix(in srgb, var(--rr-text) 14%, transparent);
+}
+
+.progress-fill {
+    stroke: var(--group, var(--rr-accent));
+    stroke-linecap: round;
+    transition: stroke-dasharray 300ms var(--ease-out);
 }
 
 .chip > span:last-child {
@@ -355,13 +423,19 @@ button.check.large {
 }
 
 .date-chip.is-today {
+    background: color-mix(in srgb, var(--group, var(--rr-accent)) 14%, transparent);
     color: var(--rr-text);
     font-weight: 500;
 }
 
 .date-chip.is-overdue {
+    background: color-mix(in srgb, var(--overdue) 13%, transparent);
     color: var(--overdue);
     font-weight: 500;
+}
+
+.row.is-done .date-chip {
+    background: transparent;
 }
 
 .row.is-done .chip {
@@ -428,23 +502,22 @@ button.check.large {
     position: relative;
     display: flex;
     align-items: center;
-    height: 34px;
-    border-radius: 9px;
-    background: var(--rr-surface);
-    box-shadow: inset 0 0 0 0.5px var(--rr-separator);
-    transition: box-shadow 160ms var(--rr-ease), background-color 160ms var(--rr-ease);
+    height: 38px;
+    border-radius: 10px;
+    background: var(--card);
+    transition: background-color 160ms var(--rr-ease);
 }
 
 .quick-add:focus-within {
-    box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--rr-accent) 40%, transparent), 0 0 0 3px var(--rr-focus);
+    background: color-mix(in srgb, var(--card) 96%, var(--rr-text));
 }
 
 .quick-add .add-icon {
     flex: none;
     width: 16px;
     height: 16px;
-    margin: 0 4px 0 11px;
-    color: var(--rr-secondary-text);
+    margin: 0 4px 0 12px;
+    color: var(--dot, var(--rr-secondary-text));
     transition: color 160ms var(--rr-ease), transform 200ms var(--ease-out);
 }
 
@@ -463,6 +536,7 @@ button.check.large {
 }
 
 .quick-add input:focus {
+    border: 0;
     box-shadow: none;
 }
 
@@ -931,57 +1005,50 @@ button.field-button:disabled .field-chevron {
     stroke-width: 2.4;
 }
 
-.field-value input.date-input,
-.field-value input.time-input {
-    width: auto;
-    min-height: 26px;
-    height: 26px;
-    padding: 0 6px;
-    border-color: transparent;
-    background: var(--rr-hover);
+button.time-button {
+    gap: 8px;
+    background: var(--field-fill);
     font-variant-numeric: tabular-nums;
 }
 
-.field-value input.date-input {
-    flex: none;
-    width: 124px;
-}
-
-.field-value input.time-input {
-    flex: none;
-    width: 100px;
-}
-
-.field-value.is-overdue input.date-input,
-.field-value.is-overdue input.time-input {
+button.time-button.is-overdue,
+button.time-button.is-overdue .time-chip {
     color: var(--overdue);
 }
 
-.field-value input::-webkit-calendar-picker-indicator {
-    opacity: 0.55;
+.time-chip {
+    color: var(--rr-secondary-text);
 }
 
-html[data-rr-scheme="dark"] .field-value input::-webkit-calendar-picker-indicator {
-    filter: invert(1);
+button.field-clear {
+    opacity: 0;
+    transition: opacity 120ms var(--rr-ease);
+}
+
+.field:hover button.field-clear,
+button.field-clear:focus-visible {
+    opacity: 1;
 }
 
 textarea.detail-notes {
     display: block;
     min-height: 72px;
     margin: 0 0 18px;
-    padding: 9px 11px;
+    padding: 10px 12px;
     overflow: hidden;
-    border-color: transparent;
-    border-radius: 9px;
-    background: var(--rr-surface);
-    box-shadow: inset 0 0 0 0.5px var(--rr-separator);
+    border: 0;
+    border-radius: 10px;
+    background: var(--field-fill);
+    box-shadow: none;
     line-height: 1.5;
     resize: none;
+    transition: background-color 160ms var(--rr-ease);
 }
 
 textarea.detail-notes:focus {
-    border-color: transparent;
-    box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--rr-accent) 40%, transparent), 0 0 0 3px var(--rr-focus);
+    border: 0;
+    background: var(--field-fill-focus);
+    box-shadow: none;
 }
 
 .subtask-heading {
@@ -1086,4 +1153,274 @@ button.subtask-open:active {
 
 .subtask-add input:focus {
     box-shadow: none;
+}
+
+/* The date and time picker */
+
+.picker {
+    position: fixed;
+    z-index: 100;
+    width: 264px;
+    padding: 12px;
+    border-radius: 14px;
+    background: var(--menu-background);
+    box-shadow: var(--panel-shadow), inset 0 0 0 0.5px var(--rr-separator);
+    -webkit-backdrop-filter: blur(24px) saturate(1.6);
+    backdrop-filter: blur(24px) saturate(1.6);
+    opacity: 0;
+    transform: scale(0.97) translateY(-4px);
+    transform-origin: top left;
+    transition: opacity 140ms var(--rr-ease), transform 180ms var(--ease-out), top 200ms var(--ease-out);
+}
+
+.picker.is-open {
+    opacity: 1;
+    transform: none;
+}
+
+.picker-header {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 28px;
+    margin-bottom: 6px;
+}
+
+.picker-month {
+    flex: 1;
+    padding-left: 4px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+button.picker-today {
+    height: 24px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--rr-text);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+button.picker-today:hover {
+    background: var(--rr-hover);
+}
+
+.picker-weekdays,
+.picker-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    justify-items: center;
+}
+
+.picker-weekdays {
+    height: 24px;
+    align-items: center;
+    color: var(--rr-secondary-text);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.picker-grid {
+    row-gap: 2px;
+}
+
+button.picker-day {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    box-shadow: none;
+    color: var(--rr-text);
+    font-size: 13px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    transition: background-color 120ms var(--rr-ease), color 120ms var(--rr-ease);
+}
+
+button.picker-day:hover {
+    background: var(--rr-hover);
+}
+
+button.picker-day.is-outside {
+    color: var(--rr-tertiary-text);
+}
+
+button.picker-day.is-today {
+    color: var(--overdue);
+    font-weight: 600;
+}
+
+button.picker-day[aria-pressed="true"] {
+    background: var(--rr-accent);
+    color: var(--rr-on-accent);
+    font-weight: 600;
+}
+
+.picker-time-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 40px;
+    margin-top: 8px;
+    padding: 0 2px 0 4px;
+    border-top: var(--hairline);
+}
+
+.picker-time-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+}
+
+.picker-time-icon {
+    width: 15px;
+    height: 15px;
+    color: var(--rr-secondary-text);
+}
+
+button.switch {
+    position: relative;
+    width: 34px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--rr-text) 16%, transparent);
+    box-shadow: none;
+    transition: background-color 180ms var(--rr-ease);
+}
+
+button.switch[aria-checked="true"] {
+    background: var(--rr-accent);
+}
+
+.switch-knob {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #ffffff;
+    transition: transform 220ms var(--spring);
+}
+
+html[data-rr-scheme="dark"] button.switch[aria-checked="true"] .switch-knob {
+    background: var(--rr-on-accent);
+}
+
+button.switch[aria-checked="true"] .switch-knob {
+    transform: translateX(14px);
+}
+
+.picker-wheels {
+    position: relative;
+    height: 0;
+    overflow: hidden;
+    opacity: 0;
+    transition: height 260ms var(--ease-out), opacity 200ms var(--rr-ease);
+}
+
+.picker-wheels.is-open {
+    height: 160px;
+    opacity: 1;
+}
+
+.picker-wheels.no-motion {
+    transition: none;
+}
+
+.wheel-band {
+    position: absolute;
+    top: 64px;
+    right: 4px;
+    left: 4px;
+    height: 32px;
+    border-radius: 8px;
+    background: var(--field-fill-focus);
+    pointer-events: none;
+}
+
+.wheel-columns {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 4px;
+    height: 160px;
+}
+
+.wheel {
+    width: 56px;
+    height: 160px;
+    overflow-y: scroll;
+    scroll-snap-type: y mandatory;
+    scrollbar-width: none;
+    outline: none;
+    -webkit-mask-image: linear-gradient(to bottom, transparent, black 30%, black 70%, transparent);
+    mask-image: linear-gradient(to bottom, transparent, black 30%, black 70%, transparent);
+}
+
+.wheel::-webkit-scrollbar {
+    display: none;
+}
+
+.wheel-pad {
+    height: 64px;
+}
+
+.wheel-item {
+    display: grid;
+    place-items: center;
+    height: 32px;
+    color: var(--rr-text);
+    font-size: 17px;
+    font-variant-numeric: tabular-nums;
+    scroll-snap-align: center;
+    cursor: default;
+    transition: font-weight 120ms var(--rr-ease);
+}
+
+.wheel-item.is-chosen {
+    font-weight: 600;
+}
+
+.wheel-colon {
+    align-self: center;
+    font-size: 17px;
+    font-weight: 600;
+}
+
+.picker-footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+button.picker-remove {
+    height: 26px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--overdue);
+    font-weight: 500;
+}
+
+button.picker-remove:hover {
+    background: color-mix(in srgb, var(--overdue) 10%, transparent);
+}
+
+button.picker-done {
+    min-width: 64px;
+    margin-left: auto;
 }

@@ -75,7 +75,7 @@ export class TaskListView {
         for (const [key, element] of this.map_elements) {
             map_before.set(key, element.getBoundingClientRect());
         }
-        const show = (key: string, make: () => HTMLElement, update: (element: HTMLElement) => void): void => {
+        const show = (key: string, make: () => HTMLElement, update: (element: HTMLElement) => void): HTMLElement => {
             let element = this.map_elements.get(key);
             if (element === undefined) {
                 element = make();
@@ -85,6 +85,7 @@ export class TaskListView {
             update(element);
             list_keys.push(key);
             list_next.push(element);
+            return element;
         };
         for (const section of list_sections) {
             const is_completed = section.key === TaskFilter.COMPLETED_SECTION_KEY;
@@ -94,8 +95,11 @@ export class TaskListView {
             if (is_completed && !this.board.is_completed_open) {
                 continue;
             }
-            for (const row of section.list_rows) {
-                show(`task:${row.task.id}`, () => this.make_row(row.task.id), (element) => this.fill_row(element, row, section));
+            const list_section_rows = section.list_rows.map((row: TaskRow) =>
+                show(`task:${row.task.id}`, () => this.make_row(row.task.id), (element) => this.fill_row(element, row, section)));
+            for (const [index, element] of list_section_rows.entries()) {
+                element.classList.toggle("is-first", index === 0);
+                element.classList.toggle("is-last", index === list_section_rows.length - 1);
             }
         }
         const is_empty = list_sections.every((section: TaskSection) => section.list_rows.length === 0);
@@ -201,7 +205,7 @@ export class TaskListView {
         if (group !== undefined) {
             element.append(Dom.dot(TaskModel.map_group_colors[group.color]));
         }
-        element.append(Dom.element("span", "", section.title));
+        element.append(Dom.element("span", "", section.title), Dom.element("span", "section-count", String(section.list_rows.length)));
     }
 
     private fill_empty(element: HTMLElement): void {
@@ -254,6 +258,8 @@ export class TaskListView {
         element.dataset["checked"] = String(is_checked);
         element.dataset["depth"] = String(row.depth);
         element.style.setProperty("--depth", String(row.depth));
+        const row_group = TaskModel.group(this.board.document, task.group_id);
+        element.style.setProperty("--group", row_group === undefined ? "var(--rr-accent)" : TaskModel.map_group_colors[row_group.color]);
         element.draggable = true;
         element.classList.toggle("is-done", is_checked);
         element.classList.toggle("is-selected", this.board.selected_id === task.id);
@@ -294,15 +300,20 @@ export class TaskListView {
         const title = Dom.element("span", "row-title", task.title);
         const meta = Dom.element("span", "row-meta");
         this.fill_meta(meta, row, now);
-        element.replaceChildren(fold, check, title, meta);
+        const body = Dom.element("span", "row-body");
+        body.append(title);
+        if (meta.childElementCount > 0) {
+            body.append(meta);
+        }
+        element.replaceChildren(fold, check, body);
     }
 
     private fill_meta(meta: HTMLElement, row: TaskRow, now: Date): void {
         const task = row.task;
         if (row.child_count > 0) {
-            const chip = Dom.element("span", "chip");
+            const chip = Dom.element("span", "chip progress-chip");
             chip.title = `${row.done_child_count} of ${row.child_count} subtasks done`;
-            chip.append(Dom.icon(Icons.SUBTASKS, "chip-icon"), Dom.element("span", "", `${row.done_child_count}/${row.child_count}`));
+            chip.append(TaskListView.progress_ring(row.done_child_count / row.child_count), Dom.element("span", "", `${row.done_child_count}/${row.child_count}`));
             meta.append(chip);
         }
         if (task.notes !== "") {
@@ -324,6 +335,7 @@ export class TaskListView {
             chip.title = task.due === null ? `Starts ${label}` : (task.start === null ? `Due ${label}` : label);
             chip.append(Dom.icon(icon, "chip-icon"), Dom.element("span", "", label));
             meta.append(chip);
+            meta.classList.add("has-date");
         }
         if (this.board.scope.kind === "everywhere" && this.board.filter !== "all") {
             const group = TaskModel.group(this.board.document, task.group_id);
@@ -333,6 +345,33 @@ export class TaskListView {
                 meta.append(chip);
             }
         }
+    }
+
+    /**
+     * A small ring filled as far as a task's subtasks are done.
+     *
+     * @param share - the share done, 0 to 1
+     * @returns the ring
+     */
+    static progress_ring(share: number): SVGSVGElement {
+        const radius = 5;
+        const length = 2 * Math.PI * radius;
+        const ring = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        ring.setAttribute("class", "progress-ring");
+        ring.setAttribute("viewBox", "0 0 14 14");
+        ring.setAttribute("aria-hidden", "true");
+        const track = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        const fill = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        for (const circle of [track, fill]) {
+            circle.setAttribute("cx", "7");
+            circle.setAttribute("cy", "7");
+            circle.setAttribute("r", String(radius));
+        }
+        track.setAttribute("class", "progress-track");
+        fill.setAttribute("class", "progress-fill");
+        fill.setAttribute("stroke-dasharray", `${length * share} ${length}`);
+        ring.append(track, fill);
+        return ring;
     }
 
     private open_menu(task_id: string, anchor: { x: number; y: number }): void {
