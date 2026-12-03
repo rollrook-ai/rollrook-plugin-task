@@ -1,0 +1,332 @@
+{
+  "id": "rollrook.tasks",
+  "name": "Tasks",
+  "version": "1.0.0",
+  "description": "Task lists with subtasks, start and due times, on the calendar and for the assistant.",
+  "publisher": "rollrook",
+  "icon": "icon.svg",
+  "views": [
+    {
+      "id": "tasks",
+      "slot": "dock",
+      "entry": "dock.html",
+      "title": "Tasks",
+      "icon": "icon.svg"
+    },
+    {
+      "id": "page",
+      "slot": "sidebar",
+      "entry": "page.html",
+      "title": "Tasks",
+      "icon": "icon.svg"
+    },
+    {
+      "id": "settings",
+      "slot": "settings",
+      "entry": "settings.html",
+      "height": 52
+    },
+    {
+      "id": "worker",
+      "slot": "background",
+      "entry": "background.html"
+    }
+  ],
+  "settings": [
+    {
+      "key": "show_done_on_calendar",
+      "type": "boolean",
+      "title": "Show completed tasks on the calendar",
+      "default": true
+    },
+    {
+      "key": "default_group",
+      "type": "json",
+      "title": "Default group",
+      "default": null
+    }
+  ],
+  "permissions": [],
+  "contributes": {
+    "calendar": {
+      "title": "Tasks"
+    },
+    "raven": {
+      "tools": [
+        {
+          "name": "list_groups",
+          "description": "List the task groups (task lists) with their ids, colors, open and done counts, the default group, and the current time and time zone. Call it before adding a task when the group is unclear.",
+          "input": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "list_tasks",
+          "description": "Find tasks and subtasks, in the order the user sees them. Open tasks only unless include_done is true. Each task comes with its id, group, parent, start, due, done state, notes and subtask counts; overdue tasks say so. Use the ids it returns with update_task and delete_task.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "group": {
+                "type": "string",
+                "description": "Only this group: A group's id, or its exact title."
+              },
+              "text": {
+                "type": "string",
+                "description": "Only tasks whose title or notes contain this text, ignoring case."
+              },
+              "due_from": {
+                "type": "string",
+                "description": "Only tasks due at or after this time. ISO 8601 in the Mac's time zone: a date (2026-12-05) for a whole day, or a date and time (2026-12-05T14:30)."
+              },
+              "due_to": {
+                "type": "string",
+                "description": "Only tasks due at or before this time; a date alone takes the whole day. ISO 8601 in the Mac's time zone: a date (2026-12-05) for a whole day, or a date and time (2026-12-05T14:30)."
+              },
+              "include_done": {
+                "type": "boolean",
+                "description": "Include finished tasks. Defaults to false."
+              },
+              "parent": {
+                "type": "string",
+                "description": "Only the direct subtasks of this task id, or \"none\" for top-level tasks only."
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 500,
+                "description": "The most tasks to return; 100 by default."
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "add_task",
+          "description": "Add a task, or a subtask when parent is given. Without group or parent it goes to the default group, or the only one; when several groups exist and none is the default, it fails and lists them, so ask the user which one.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "description": "What to do, short."
+              },
+              "group": {
+                "type": "string",
+                "description": "A group's id, or its exact title."
+              },
+              "parent": {
+                "type": "string",
+                "description": "The id of the task this is a subtask of; it goes in that task's group."
+              },
+              "start": {
+                "type": "string",
+                "description": "When work on it starts. ISO 8601 in the Mac's time zone: a date (2026-12-05) for a whole day, or a date and time (2026-12-05T14:30)."
+              },
+              "due": {
+                "type": "string",
+                "description": "When it is due. ISO 8601 in the Mac's time zone: a date (2026-12-05) for a whole day, or a date and time (2026-12-05T14:30)."
+              },
+              "notes": {
+                "type": "string",
+                "description": "Details, in plain text."
+              },
+              "done": {
+                "type": "boolean",
+                "description": "Add it already done."
+              }
+            },
+            "required": [
+              "title"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "update_task",
+          "description": "Change a task: its title, notes, start, due or done state, or move it to another group, under another task, or to another position among its siblings. Set start or due to null to clear it. Only the fields given change.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "The task's id, from list_tasks."
+              },
+              "title": {
+                "type": "string"
+              },
+              "notes": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "start": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "ISO 8601 in the Mac's time zone: a date (2026-12-05) for a whole day, or a date and time (2026-12-05T14:30). null clears it."
+              },
+              "due": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "ISO 8601 in the Mac's time zone: a date (2026-12-05) for a whole day, or a date and time (2026-12-05T14:30). null clears it."
+              },
+              "done": {
+                "type": "boolean",
+                "description": "true marks it done, false opens it again."
+              },
+              "group": {
+                "type": "string",
+                "description": "Move it, with its subtasks, to the top of this group: A group's id, or its exact title."
+              },
+              "parent": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Move it under this task id; null moves it to the top level of its group."
+              },
+              "position": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Its place among its siblings, from 0."
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "add_group",
+          "description": "Add a task group (a task list). Titles are unique.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "color": {
+                "type": "string",
+                "enum": [
+                  "blue",
+                  "indigo",
+                  "violet",
+                  "pink",
+                  "red",
+                  "green",
+                  "teal",
+                  "navy"
+                ],
+                "description": "Picked for it when not given."
+              }
+            },
+            "required": [
+              "title"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "update_group",
+          "description": "Rename a group, change its color, or move it to another position among the groups.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "group": {
+                "type": "string",
+                "description": "A group's id, or its exact title."
+              },
+              "title": {
+                "type": "string"
+              },
+              "color": {
+                "type": "string",
+                "enum": [
+                  "blue",
+                  "indigo",
+                  "violet",
+                  "pink",
+                  "red",
+                  "green",
+                  "teal",
+                  "navy"
+                ]
+              },
+              "position": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Its place among the groups, from 0."
+              }
+            },
+            "required": [
+              "group"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "delete_task",
+          "description": "Delete a task with all its subtasks. The user approves it first.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "The task's id, from list_tasks."
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          "confirm": true
+        },
+        {
+          "name": "delete_group",
+          "description": "Delete a group with all its tasks. The user approves it first.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "group": {
+                "type": "string",
+                "description": "A group's id, or its exact title."
+              }
+            },
+            "required": [
+              "group"
+            ],
+            "additionalProperties": false
+          },
+          "confirm": true
+        },
+        {
+          "name": "restore_deleted",
+          "description": "Bring back what delete_task or delete_group removed, by the trash id in its undo.",
+          "input": {
+            "type": "object",
+            "properties": {
+              "trash_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "trash_id"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ],
+      "skill": "skill.md"
+    }
+  },
+  "minRollRook": "0.7.0",
+  "repository": "https://github.com/rollrook-ai/rollrook-plugin-task"
+}

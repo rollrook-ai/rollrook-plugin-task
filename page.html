@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tasks</title>
+  </head>
+  <body class="page-body">
+    <div class="page">
+      <aside id="groups" aria-label="Groups"></aside>
+      <main class="list-pane">
+        <header class="list-header">
+          <h1 id="scope-title" class="scope-title"></h1>
+          <span id="filter"></span>
+        </header>
+        <div class="page-add"><span id="quick-add"></span></div>
+        <div id="list" class="list-scroller" role="tree" aria-label="Tasks"></div>
+      </main>
+      <section id="detail"></section>
+    </div>
+    <script type="module" src="/src/page.ts"></script>
+  </body>
+</html>

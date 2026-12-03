@@ -1,0 +1,141 @@
+import { describe, expect, it } from "vitest";
+import { TaskError } from "../src/task-error.js";
+import { TaskModel } from "../src/task-model.js";
+import { TaskTime } from "../src/task-time.js";
+import { NOW, add_task, build, sample } from "./fixtures.js";
+
+const ids = (list_tasks: Array<{ id: string }>): string[] => list_tasks.map((task) => task.id);
+
+describe("TaskTime", () => {
+    it("keeps dates whole and times in the Mac's zone with its offset", () => {
+        expect(TaskTime.normalize("2026-12-05")).toBe("2026-12-05");
+        expect(TaskTime.normalize("2026-12-05T14:30")).toBe("2026-12-05T14:30:00+08:00");
+        expect(TaskTime.normalize("2026-12-05T06:30:00Z")).toBe("2026-12-05T14:30:00+08:00");
+        expect(TaskTime.normalize("2026-12-05T14:30:00.000+09:00")).toBe("2026-12-05T13:30:00+08:00");
+        expect(() => TaskTime.normalize("next friday")).toThrow(TaskError);
+        expect(() => TaskTime.normalize("2026-02-30")).toThrow(TaskError);
+    });
+
+    it("counts a whole day as overdue once it has ended, a time once it has passed", () => {
+        expect(TaskTime.is_past("2026-12-03", NOW)).toBe(false);
+        expect(TaskTime.is_past("2026-12-02", NOW)).toBe(true);
+        expect(TaskTime.is_past("2026-12-03T09:59:00+08:00", NOW)).toBe(true);
+        expect(TaskTime.is_past("2026-12-03T10:01:00+08:00", NOW)).toBe(false);
+    });
+});
+
+describe("TaskModel", () => {
+    it("starts with one group", () => {
+        const document = TaskModel.initial(NOW);
+        expect(document.list_groups).toEqual([expect.objectContaining({ title: "Tasks", color: "blue", order: 0 })]);
+        expect(document.revision).toBe(1);
+    });
+
+    it("nests subtasks to any depth, in order", () => {
+        const document = sample();
+        expect(ids(TaskModel.children(document, "work", null))).toEqual(["report", "review"]);
+        expect(ids(TaskModel.children(document, "work", "report"))).toEqual(["outline", "draft"]);
+        expect(ids(TaskModel.descendants(document, "report"))).toEqual(["outline", "draft", "figures"]);
+        expect(ids(TaskModel.ancestors(document, "figures"))).toEqual(["draft", "report"]);
+        expect(TaskModel.task(document, "draft")?.due).toBe("2026-12-02T18:00:00+08:00");
+    });
+
+    it("leaves the document it is given unchanged", () => {
+        const document = sample();
+        const before = JSON.stringify(document);
+        TaskModel.apply(document, { kind: "update_task", id: "report", changes: { title: "Changed" } }, NOW);
+        expect(JSON.stringify(document)).toBe(before);
+    });
+
+    it("puts a subtask in its parent's group whatever group it names", () => {
+        const document = TaskModel.apply(sample(), add_task("call", { group_id: "home", parent_id: "review" }), NOW);
+        expect(TaskModel.task(document, "call")?.group_id).toBe("work");
+    });
+
+    it("inserts at an index and renumbers the siblings", () => {
+        const document = TaskModel.apply(sample(), add_task("first", { index: 0 }), NOW);
+        expect(ids(TaskModel.children(document, "work", null))).toEqual(["first", "report", "review"]);
+        expect(TaskModel.children(document, "work", null).map((task) => task.order)).toEqual([0, 1, 2]);
+    });
+
+    it("marks done and open again, with the time it was done", () => {
+        const done = TaskModel.apply(sample(), { kind: "update_task", id: "outline", changes: { is_done: true } }, NOW);
+        expect(TaskModel.task(done, "outline")).toMatchObject({ is_done: true, done_at: "2026-12-03T10:00:00+08:00" });
+        const open = TaskModel.apply(done, { kind: "update_task", id: "outline", changes: { is_done: false } }, NOW);
+        expect(TaskModel.task(open, "outline")).toMatchObject({ is_done: false, done_at: null });
+    });
+
+    it("refuses a start after the due, but takes a time within a whole due day", () => {
+        expect(() => TaskModel.apply(sample(), { kind: "update_task", id: "review", changes: { start: "2026-12-08" } }, NOW)).toThrow("the start comes after the due");
+        const document = TaskModel.apply(sample(), { kind: "update_task", id: "report", changes: { start: "2026-12-03T15:00" } }, NOW);
+        expect(TaskModel.task(document, "report")?.start).toBe("2026-12-03T15:00:00+08:00");
+    });
+
+    it("moves a task with its subtasks to another group and parent", () => {
+        const document = TaskModel.apply(sample(), { kind: "move_task", id: "draft", group_id: "home", parent_id: null, index: 0 }, NOW);
+        expect(ids(TaskModel.children(document, "home", null))).toEqual(["draft", "plants"]);
+        expect(TaskModel.task(document, "figures")).toMatchObject({ group_id: "home", parent_id: "draft" });
+        expect(ids(TaskModel.children(document, "work", "report"))).toEqual(["outline"]);
+        expect(TaskModel.task(document, "outline")?.order).toBe(0);
+    });
+
+    it("moves a task under another, taking that task's group", () => {
+        const document = TaskModel.apply(sample(), { kind: "move_task", id: "plants", group_id: "home", parent_id: "review", index: null }, NOW);
+        expect(TaskModel.task(document, "plants")).toMatchObject({ group_id: "work", parent_id: "review" });
+    });
+
+    it("reorders among siblings", () => {
+        const document = TaskModel.apply(sample(), { kind: "move_task", id: "outline", group_id: "work", parent_id: "report", index: 1 }, NOW);
+        expect(ids(TaskModel.children(document, "work", "report"))).toEqual(["draft", "outline"]);
+    });
+
+    it("refuses to move a task under itself or its subtasks", () => {
+        expect(() => TaskModel.apply(sample(), { kind: "move_task", id: "report", group_id: "work", parent_id: "figures", index: null }, NOW)).toThrow(TaskError);
+        expect(() => TaskModel.apply(sample(), { kind: "move_task", id: "report", group_id: "work", parent_id: "report", index: null }, NOW)).toThrow(TaskError);
+    });
+
+    it("deletes a task with its subtasks into the trash and restores them", () => {
+        const deleted = TaskModel.apply(sample(), { kind: "delete_task", id: "draft", trash_id: "x1" }, NOW);
+        expect(TaskModel.task(deleted, "draft")).toBeUndefined();
+        expect(TaskModel.task(deleted, "figures")).toBeUndefined();
+        expect(deleted.list_trash[0]?.list_tasks.map((task) => task.id)).toEqual(["draft", "figures"]);
+        const restored = TaskModel.apply(deleted, { kind: "restore", trash_id: "x1" }, NOW);
+        expect(ids(TaskModel.children(restored, "work", "report"))).toEqual(["outline", "draft"]);
+        expect(TaskModel.task(restored, "figures")?.parent_id).toBe("draft");
+        expect(restored.list_trash).toEqual([]);
+    });
+
+    it("deletes a group with its tasks and restores both", () => {
+        const deleted = TaskModel.apply(sample(), { kind: "delete_group", id: "work", trash_id: "x2" }, NOW);
+        expect(ids(TaskModel.groups(deleted))).toEqual(["home"]);
+        expect(deleted.list_tasks.map((task) => task.id)).toEqual(["plants"]);
+        const restored = TaskModel.apply(deleted, { kind: "restore", trash_id: "x2" }, NOW);
+        expect(ids(TaskModel.groups(restored))).toEqual(["work", "home"]);
+        expect(TaskModel.descendants(restored, "report")).toHaveLength(3);
+    });
+
+    it("renames, recolors and reorders groups", () => {
+        let document = TaskModel.apply(sample(), { kind: "update_group", id: "home", changes: { title: " Home  life ", color: "teal" } }, NOW);
+        document = TaskModel.apply(document, { kind: "move_group", id: "home", index: 0 }, NOW);
+        expect(TaskModel.groups(document).map((group) => [group.id, group.title, group.color, group.order])).toEqual([
+            ["home", "Home life", "teal", 0],
+            ["work", "Work", "blue", 1],
+        ]);
+        expect(() => TaskModel.apply(document, { kind: "update_group", id: "home", changes: { title: "  " } }, NOW)).toThrow("a group needs a title");
+    });
+
+    it("finds a group by id or by title, ignoring case", () => {
+        const document = sample();
+        expect(TaskModel.find_group(document, "home")?.id).toBe("home");
+        expect(TaskModel.find_group(document, "WORK")?.id).toBe("work");
+        expect(TaskModel.find_group(document, "Garden")).toBeUndefined();
+    });
+
+    it("picks a color not yet in use for a new group", () => {
+        const document = build([
+            { kind: "add_group", id: "a", title: "A", color: "blue", index: null },
+            { kind: "add_group", id: "b", title: "B", color: "indigo", index: null },
+        ]);
+        expect(TaskModel.next_group_color(document)).toBe("violet");
+    });
+});

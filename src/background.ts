@@ -1,0 +1,32 @@
+import { assistant } from "@rollrook/sdk";
+import type { JsonObject } from "@rollrook/sdk";
+import manifest from "../rollrook-plugin.json";
+import { TaskStore } from "./task-store.js";
+import { TaskTools } from "./task-tools.js";
+
+if (import.meta.env.DEV) {
+    const { MockHost } = await import("@rollrook/sdk/mock");
+    MockHost.install({ manifest });
+}
+
+/**
+ * The hidden page RollRook keeps loaded: it owns the tasks, answers the
+ * assistant's tools, follows drags on the calendar and keeps the calendar's
+ * items up to date.
+ */
+class TasksBackground {
+    private readonly store = new TaskStore();
+    private readonly tools = new TaskTools(this.store);
+
+    async start(): Promise<void> {
+        for (const name of TaskTools.LIST_TOOLS) {
+            const run = (input: JsonObject) => this.tools.run(name, input);
+            assistant.tool(name, TaskTools.LIST_CONFIRMED_TOOLS.includes(name)
+                ? { run, preview: (input: JsonObject) => this.tools.preview(name, input) }
+                : { run });
+        }
+        await this.store.start();
+    }
+}
+
+new TasksBackground().start().catch((err: unknown) => console.error(err));

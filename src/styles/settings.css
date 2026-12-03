@@ -1,0 +1,27 @@
+body.settings-body {
+    padding: 0;
+    background: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+    cursor: default;
+}
+
+.settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+    min-height: 44px;
+    padding: 6px 0;
+}
+
+.settings-label {
+    color: var(--rr-text);
+}
+
+.settings-row select {
+    width: auto;
+    min-width: 160px;
+    max-width: 60%;
+}

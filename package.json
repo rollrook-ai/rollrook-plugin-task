@@ -1,0 +1,26 @@
+{
+  "name": "rollrook-plugin-task",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "rollrook-plugin build",
+    "link": "rollrook-plugin dev",
+    "pack": "rollrook-plugin pack",
+    "validate": "rollrook-plugin validate",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@rollrook/sdk": "file:../rollrook-sdk/packages/sdk"
+  },
+  "devDependencies": {
+    "@rollrook/plugin-cli": "file:../rollrook-sdk/packages/cli",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2",
+    "happy-dom": "^21.0.4"
+  },
+  "license": "MIT"
+}
