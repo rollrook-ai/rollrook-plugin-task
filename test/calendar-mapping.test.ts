@@ -16,7 +16,7 @@ const with_times = (start: string | null, due: string | null): Task => {
 const item_of = (start: string | null, due: string | null): unknown => {
     const document = TaskModel.apply(sample(), add_task("timed", { start, due }), NOW);
     const task = TaskModel.task(document, "timed");
-    return task === undefined ? undefined : CalendarMapping.item(document, task);
+    return task === undefined ? undefined : CalendarMapping.item(task);
 };
 
 describe("CalendarMapping", () => {
@@ -25,7 +25,6 @@ describe("CalendarMapping", () => {
             id: "timed",
             title: "timed",
             is_done: false,
-            color: "#3b82f6",
             start: "2026-12-07T09:00:00+08:00",
             end: "2026-12-07T11:00:00+08:00",
             is_all_day: false,
@@ -43,9 +42,11 @@ describe("CalendarMapping", () => {
         expect(item_of("2026-12-04T15:00", null)).toMatchObject({ end: "2026-12-04T16:00:00+08:00" });
     });
 
-    it("draws done tasks as done in their group's color, or leaves them out", () => {
+    it("draws done tasks as done in the layer's own color, or leaves them out", () => {
         const document = TaskModel.apply(sample(), { kind: "update_task", id: "plants", changes: { is_done: true } }, NOW);
-        expect(CalendarMapping.items(document, true).find((item) => item.id === "plants")).toMatchObject({ is_done: true, color: "#30a46c" });
+        const done_item = CalendarMapping.items(document, true).find((item) => item.id === "plants");
+        expect(done_item).toMatchObject({ is_done: true });
+        expect(done_item).not.toHaveProperty("color");
         expect(CalendarMapping.items(document, false).map((item) => item.id)).toEqual(["report", "draft", "review"]);
     });
 

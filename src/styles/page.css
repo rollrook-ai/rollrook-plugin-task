@@ -63,10 +63,6 @@ button.nav-item.is-current {
     box-shadow: 0 0 0 3px var(--rr-focus);
 }
 
-.nav-item .dot {
-    margin: 0 3px;
-}
-
 .nav-icon {
     flex: none;
     width: 15px;
@@ -225,11 +221,6 @@ button.new-group:active {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-.scope-title .dot {
-    width: 12px;
-    height: 12px;
 }
 
 .title-icon {

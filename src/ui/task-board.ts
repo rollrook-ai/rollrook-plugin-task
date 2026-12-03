@@ -4,7 +4,7 @@ import { TaskClient } from "../task-client.js";
 import { TaskError } from "../task-error.js";
 import type { TaskFilterKind, TaskScope, TaskSection } from "../task-filter.js";
 import { TaskFilter } from "../task-filter.js";
-import type { GroupColor, Task, TaskChanges, TaskDocument, TaskGroup, TaskOp } from "../task-model.js";
+import type { Task, TaskChanges, TaskDocument, TaskGroup, TaskOp } from "../task-model.js";
 import { TaskModel } from "../task-model.js";
 import { TaskSync } from "../task-sync.js";
 import { TaskTime } from "../task-time.js";
@@ -316,7 +316,6 @@ export class TaskBoard {
             kind: "add_group",
             id,
             title,
-            color: TaskModel.next_group_color(this.document),
             index: null,
         });
         if (!is_sent) {
@@ -334,14 +333,6 @@ export class TaskBoard {
         if (title.trim() !== "") {
             this.send({ kind: "update_group", id: group_id, changes: { title } });
         }
-    }
-
-    /**
-     * @param group_id - the group
-     * @param color - its new color
-     */
-    recolor_group(group_id: string, color: GroupColor): void {
-        this.send({ kind: "update_group", id: group_id, changes: { color } });
     }
 
     /**

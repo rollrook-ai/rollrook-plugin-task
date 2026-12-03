@@ -27,7 +27,7 @@ describe("TaskTime", () => {
 describe("TaskModel", () => {
     it("starts with one group", () => {
         const document = TaskModel.initial(NOW);
-        expect(document.list_groups).toEqual([expect.objectContaining({ title: "Tasks", color: "blue", order: 0 })]);
+        expect(document.list_groups).toEqual([{ id: expect.any(String), title: "Tasks", order: 0 }]);
         expect(document.revision).toBe(1);
     });
 
@@ -114,12 +114,12 @@ describe("TaskModel", () => {
         expect(TaskModel.descendants(restored, "report")).toHaveLength(3);
     });
 
-    it("renames, recolors and reorders groups", () => {
-        let document = TaskModel.apply(sample(), { kind: "update_group", id: "home", changes: { title: " Home  life ", color: "teal" } }, NOW);
+    it("renames and reorders groups", () => {
+        let document = TaskModel.apply(sample(), { kind: "update_group", id: "home", changes: { title: " Home  life " } }, NOW);
         document = TaskModel.apply(document, { kind: "move_group", id: "home", index: 0 }, NOW);
-        expect(TaskModel.groups(document).map((group) => [group.id, group.title, group.color, group.order])).toEqual([
-            ["home", "Home life", "teal", 0],
-            ["work", "Work", "blue", 1],
+        expect(TaskModel.groups(document).map((group) => [group.id, group.title, group.order])).toEqual([
+            ["home", "Home life", 0],
+            ["work", "Work", 1],
         ]);
         expect(() => TaskModel.apply(document, { kind: "update_group", id: "home", changes: { title: "  " } }, NOW)).toThrow("a group needs a title");
     });
@@ -129,13 +129,5 @@ describe("TaskModel", () => {
         expect(TaskModel.find_group(document, "home")?.id).toBe("home");
         expect(TaskModel.find_group(document, "WORK")?.id).toBe("work");
         expect(TaskModel.find_group(document, "Garden")).toBeUndefined();
-    });
-
-    it("picks a color not yet in use for a new group", () => {
-        const document = build([
-            { kind: "add_group", id: "a", title: "A", color: "blue", index: null },
-            { kind: "add_group", id: "b", title: "B", color: "indigo", index: null },
-        ]);
-        expect(TaskModel.next_group_color(document)).toBe("violet");
     });
 });

@@ -111,7 +111,7 @@ export class ListControls {
                 ...list_groups.map((group) => ({
                     kind: "item" as const,
                     label: group.title,
-                    color: TaskModel.map_group_colors[group.color],
+                    icon: Icons.LIST,
                     is_checked: board.scope.kind === "group" && board.scope.group_id === group.id,
                     action: () => board.show_scope({ kind: "group", group_id: group.id }),
                 })),
@@ -121,7 +121,7 @@ export class ListControls {
         });
         const render = (): void => {
             const group = board.scope_group();
-            const mark = group === undefined ? Dom.icon(Icons.INBOX, "picker-icon") : Dom.dot(TaskModel.map_group_colors[group.color]);
+            const mark = Dom.icon(group === undefined ? Icons.INBOX : Icons.LIST, "picker-icon");
             button.replaceChildren(mark, Dom.element("span", "picker-title", board.scope_title()), Dom.icon(Icons.CHEVRON_DOWN, "picker-chevron"));
         };
         return { element: button, render };
@@ -160,7 +160,6 @@ export class ListControls {
             input.placeholder = group === undefined
                 ? "Add a group to start"
                 : board.scope.kind === "everywhere" ? `Add a task to ${group.title}` : "Add a task";
-            form.style.setProperty("--dot", group === undefined ? "transparent" : TaskModel.map_group_colors[group.color]);
         };
         return { element: form, render };
     }

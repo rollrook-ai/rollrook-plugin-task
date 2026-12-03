@@ -55,7 +55,7 @@
       "tools": [
         {
           "name": "list_groups",
-          "description": "List the task groups (task lists) with their ids, colors, open and done counts, the default group, and the current time and time zone. Call it before adding a task when the group is unclear.",
+          "description": "List the task groups (task lists) with their ids, open and done counts, the default group, and the current time and time zone. Call it before adding a task when the group is unclear.",
           "input": {
             "type": "object",
             "properties": {},
@@ -211,20 +211,6 @@
             "properties": {
               "title": {
                 "type": "string"
-              },
-              "color": {
-                "type": "string",
-                "enum": [
-                  "blue",
-                  "indigo",
-                  "violet",
-                  "pink",
-                  "red",
-                  "green",
-                  "teal",
-                  "navy"
-                ],
-                "description": "Picked for it when not given."
               }
             },
             "required": [
@@ -235,7 +221,7 @@
         },
         {
           "name": "update_group",
-          "description": "Rename a group, change its color, or move it to another position among the groups.",
+          "description": "Rename a group, or move it to another position among the groups.",
           "input": {
             "type": "object",
             "properties": {
@@ -245,19 +231,6 @@
               },
               "title": {
                 "type": "string"
-              },
-              "color": {
-                "type": "string",
-                "enum": [
-                  "blue",
-                  "indigo",
-                  "violet",
-                  "pink",
-                  "red",
-                  "green",
-                  "teal",
-                  "navy"
-                ]
               },
               "position": {
                 "type": "integer",

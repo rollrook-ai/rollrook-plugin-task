@@ -172,9 +172,7 @@ export class TaskDetailView {
         }
         Dom.fit(this.title);
         const group = TaskModel.group(tasks, task.group_id);
-        this.panel.style.setProperty("--group", group === undefined ? "var(--rr-accent)" : TaskModel.map_group_colors[group.color]);
         this.group_button.replaceChildren(
-            Dom.dot(group === undefined ? "transparent" : TaskModel.map_group_colors[group.color]),
             Dom.element("span", "field-text", group?.title ?? ""),
             Dom.icon(Icons.CHEVRON_DOWN, "field-chevron"),
         );
@@ -276,7 +274,7 @@ export class TaskDetailView {
         Menu.open({ element: this.group_button }, TaskModel.groups(this.board.document).map((group) => ({
             kind: "item" as const,
             label: group.title,
-            color: TaskModel.map_group_colors[group.color],
+            icon: Icons.LIST,
             is_checked: group.id === task.group_id,
             action: () => {
                 if (group.id !== task.group_id) {

@@ -23,12 +23,6 @@ button.group-picker {
     font-weight: 600;
 }
 
-.group-picker .dot {
-    width: 10px;
-    height: 10px;
-    margin-right: 2px;
-}
-
 .picker-title {
     overflow: hidden;
     text-overflow: ellipsis;

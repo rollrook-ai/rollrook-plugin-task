@@ -77,8 +77,8 @@ describe("TaskTools", () => {
             time_zone: "Asia/Shanghai",
             default_group_id: null,
             groups: [
-                { id: "work", title: "Work", color: "blue", open_count: 5, done_count: 0 },
-                { id: "home", title: "Home", color: "green", open_count: 1, done_count: 0 },
+                { id: "work", title: "Work", open_count: 5, done_count: 0 },
+                { id: "home", title: "Home", open_count: 1, done_count: 0 },
             ],
         });
     });
@@ -163,13 +163,13 @@ describe("TaskTools", () => {
     it("adds and updates groups and undoes both", async () => {
         const added = await tools.run("add_group", { title: "Garden" });
         const group = record(added["group"]);
-        expect(group).toMatchObject({ title: "Garden", color: "indigo", position: 2 });
+        expect(group).toEqual({ id: expect.any(String), title: "Garden", position: 2, open_count: 0, done_count: 0 });
         await expect(tools.run("add_group", { title: "garden" })).rejects.toThrow("a group called garden exists");
-        const updated = await tools.run("update_group", { group: "Garden", title: "Yard", color: "teal", position: 0 });
-        expect(record(updated["group"])).toMatchObject({ title: "Yard", color: "teal", position: 0 });
+        const updated = await tools.run("update_group", { group: "Garden", title: "Yard", position: 0 });
+        expect(record(updated["group"])).toMatchObject({ title: "Yard", position: 0 });
         expect(added.summary).toBe("Added the group “Garden”");
         expect(updated.summary).toBe("Renamed the group “Garden” to “Yard”");
-        expect(updated.undo).toEqual({ tool: "update_group", input: { group: group["id"] ?? null, title: "Garden", color: "indigo", position: 2 } });
+        expect(updated.undo).toEqual({ tool: "update_group", input: { group: group["id"] ?? null, title: "Garden", position: 2 } });
         await undo(updated);
         expect(TaskModel.groups(repository.current).map((candidate) => candidate.title)).toEqual(["Work", "Home", "Garden"]);
         await undo(added);

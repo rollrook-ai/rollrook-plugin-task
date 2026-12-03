@@ -46,16 +46,6 @@ export class Dom {
     }
 
     /**
-     * @param color - a CSS color
-     * @returns a group's color dot
-     */
-    static dot(color: string): HTMLSpanElement {
-        const dot = Dom.element("span", "dot");
-        dot.style.setProperty("--dot", color);
-        return dot;
-    }
-
-    /**
      * @param id - an element's id in the page
      * @returns the element
      * @throws Error when the page has none

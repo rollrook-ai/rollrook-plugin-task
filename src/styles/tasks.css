@@ -48,16 +48,6 @@ textarea {
     place-items: center;
 }
 
-.dot {
-    flex: none;
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    background: var(--dot);
-    box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.12);
-    transition: background-color 200ms var(--rr-ease);
-}
-
 /* Icon buttons */
 
 button.icon-button {
@@ -124,11 +114,6 @@ button.icon-button .icon {
 
 .section-heading:first-child {
     margin-top: 2px;
-}
-
-.section-heading .dot {
-    width: 8px;
-    height: 8px;
 }
 
 .section-heading.is-foldable {
@@ -213,7 +198,7 @@ button.icon-button .icon {
 }
 
 .row.is-selected {
-    background: color-mix(in srgb, var(--card) 88%, var(--group, var(--rr-accent)));
+    background: color-mix(in srgb, var(--card) 88%, var(--rr-accent));
 }
 
 .row.is-dragging {
@@ -230,8 +215,8 @@ button.icon-button .icon {
 }
 
 @keyframes row-glow {
-    0%, 30% { background: color-mix(in srgb, var(--card) 76%, var(--group, var(--rr-accent))); }
-    100% { background: color-mix(in srgb, var(--card) 88%, var(--group, var(--rr-accent))); }
+    0%, 30% { background: color-mix(in srgb, var(--card) 76%, var(--rr-accent)); }
+    100% { background: color-mix(in srgb, var(--card) 88%, var(--rr-accent)); }
 }
 
 .row-body {
@@ -300,17 +285,17 @@ button.check {
     width: 18px;
     height: 18px;
     padding: 0;
-    border: 1.5px solid color-mix(in srgb, var(--group, var(--rr-text)) 70%, transparent);
+    border: 1.5px solid color-mix(in srgb, var(--rr-text) 70%, transparent);
     border-radius: 50%;
     background: transparent;
     box-shadow: none;
-    color: #ffffff;
+    color: var(--rr-on-accent);
     transition: border-color 160ms var(--rr-ease), background-color 160ms var(--rr-ease);
 }
 
 button.check:hover {
-    border-color: var(--group, var(--rr-text));
-    background: color-mix(in srgb, var(--group, var(--rr-text)) 12%, transparent);
+    border-color: var(--rr-text);
+    background: color-mix(in srgb, var(--rr-text) 12%, transparent);
 }
 
 button.check:active {
@@ -329,8 +314,8 @@ button.check .icon {
 }
 
 button.check[aria-checked="true"] {
-    border-color: var(--group, var(--rr-accent));
-    background: var(--group, var(--rr-accent));
+    border-color: var(--rr-accent);
+    background: var(--rr-accent);
 }
 
 button.check[aria-checked="true"] .icon {
@@ -400,7 +385,7 @@ button.check.large {
 }
 
 .progress-fill {
-    stroke: var(--group, var(--rr-accent));
+    stroke: var(--rr-accent);
     stroke-linecap: round;
     transition: stroke-dasharray 300ms var(--ease-out);
 }
@@ -423,7 +408,7 @@ button.check.large {
 }
 
 .date-chip.is-today {
-    background: color-mix(in srgb, var(--group, var(--rr-accent)) 14%, transparent);
+    background: color-mix(in srgb, var(--rr-accent) 14%, transparent);
     color: var(--rr-text);
     font-weight: 500;
 }
@@ -440,11 +425,6 @@ button.check.large {
 
 .row.is-done .chip {
     color: var(--rr-tertiary-text);
-}
-
-.group-chip .dot {
-    width: 7px;
-    height: 7px;
 }
 
 .drop-indicator {
@@ -517,7 +497,7 @@ button.check.large {
     width: 16px;
     height: 16px;
     margin: 0 4px 0 12px;
-    color: var(--dot, var(--rr-secondary-text));
+    color: var(--rr-secondary-text);
     transition: color 160ms var(--rr-ease), transform 200ms var(--ease-out);
 }
 
@@ -731,31 +711,6 @@ button.menu-item.is-destructive:focus-visible {
     height: 0.5px;
     margin: 5px 8px;
     background: var(--rr-separator);
-}
-
-.menu-swatches {
-    display: flex;
-    gap: 7px;
-    padding: 5px 9px;
-}
-
-button.swatch {
-    width: 18px;
-    height: 18px;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: var(--dot);
-    box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.15);
-}
-
-button.swatch:hover {
-    background: var(--dot);
-    transform: scale(1.12);
-}
-
-button.swatch[aria-checked="true"] {
-    box-shadow: 0 0 0 2px var(--menu-background), 0 0 0 3.5px var(--dot);
 }
 
 /* Dialogs */

@@ -1,14 +1,10 @@
 import { TaskError } from "./task-error.js";
 import { TaskTime } from "./task-time.js";
 
-/** The colors a group may take; each reads well on the light and the dark theme. */
-export type GroupColor = "blue" | "indigo" | "violet" | "pink" | "red" | "green" | "teal" | "navy";
-
 /** A task list. */
 export type TaskGroup = {
     id: string;
     title: string;
-    color: GroupColor;
     /** Its place among the groups, from 0. */
     order: number;
 };
@@ -64,12 +60,11 @@ export type TaskChanges = {
 /** Fields of a group a change may set. */
 export type GroupChanges = {
     title?: string;
-    color?: GroupColor;
 };
 
 /** One change to the document, as views send them to the background view. */
 export type TaskOp =
-    | { kind: "add_group"; id: string; title: string; color: GroupColor; index: number | null }
+    | { kind: "add_group"; id: string; title: string; index: number | null }
     | { kind: "update_group"; id: string; changes: GroupChanges }
     | { kind: "move_group"; id: string; index: number }
     | { kind: "delete_group"; id: string; trash_id: string }
@@ -96,20 +91,6 @@ export type TaskOp =
 export class TaskModel {
     static readonly DOCUMENT_VERSION = 1;
 
-    static readonly LIST_GROUP_COLORS: readonly GroupColor[] = ["blue", "indigo", "violet", "pink", "red", "green", "teal", "navy"];
-
-    /** Each group color as a CSS color, for the views and the calendar. */
-    static readonly map_group_colors: Record<GroupColor, string> = {
-        blue: "#3b82f6",
-        indigo: "#6366f1",
-        violet: "#8b5cf6",
-        pink: "#e5508a",
-        red: "#e5484d",
-        green: "#30a46c",
-        teal: "#12a594",
-        navy: "#3d5a9e",
-    };
-
     static readonly DEFAULT_GROUP_TITLE = "Tasks";
 
     /** How many deletions the trash remembers. */
@@ -130,7 +111,6 @@ export class TaskModel {
             kind: "add_group",
             id: TaskModel.new_id("g"),
             title: TaskModel.DEFAULT_GROUP_TITLE,
-            color: "blue",
             index: null,
         }, now);
     }
@@ -172,7 +152,7 @@ export class TaskModel {
         const stamp = TaskTime.local_text(now);
         switch (op.kind) {
             case "add_group":
-                TaskModel.add_group(next, op.id, op.title, op.color, op.index);
+                TaskModel.add_group(next, op.id, op.title, op.index);
                 break;
             case "update_group":
                 TaskModel.update_group(next, op.id, op.changes);
@@ -299,29 +279,10 @@ export class TaskModel {
             ?? document.list_groups.find((group: TaskGroup) => group.title.toLocaleLowerCase() === wanted);
     }
 
-    /**
-     * @param document - the document
-     * @returns the color the next new group takes: the first not in use, or the next in turn
-     */
-    static next_group_color(document: TaskDocument): GroupColor {
-        const set_used = new Set(document.list_groups.map((group: TaskGroup) => group.color));
-        const free = TaskModel.LIST_GROUP_COLORS.find((color: GroupColor) => !set_used.has(color));
-        return free ?? TaskModel.LIST_GROUP_COLORS[document.list_groups.length % TaskModel.LIST_GROUP_COLORS.length] ?? "blue";
-    }
-
-    /**
-     * @param value - anything
-     * @returns whether it is a group color
-     */
-    static is_group_color(value: unknown): value is GroupColor {
-        return TaskModel.LIST_GROUP_COLORS.some((color: GroupColor) => color === value);
-    }
-
     private static add_group(
         document: TaskDocument,
         id: string,
         title: string,
-        color: GroupColor,
         index: number | null,
     ): void {
         if (TaskModel.group(document, id) !== undefined) {
@@ -331,7 +292,6 @@ export class TaskModel {
         list_groups.splice(TaskModel.clamp_index(index, list_groups.length), 0, {
             id,
             title: TaskModel.clean_title(title, "group"),
-            color: TaskModel.checked_color(color),
             order: 0,
         });
         TaskModel.renumber(list_groups);
@@ -342,9 +302,6 @@ export class TaskModel {
         const group = TaskModel.require_group(document, id);
         if (changes.title !== undefined) {
             group.title = TaskModel.clean_title(changes.title, "group");
-        }
-        if (changes.color !== undefined) {
-            group.color = TaskModel.checked_color(changes.color);
         }
     }
 
@@ -541,13 +498,6 @@ export class TaskModel {
         if (TaskTime.parse(start).date.getTime() > due_end.getTime()) {
             throw new TaskError("the start comes after the due");
         }
-    }
-
-    private static checked_color(color: string): GroupColor {
-        if (!TaskModel.is_group_color(color)) {
-            throw new TaskError(`${color} is not a group color: ${TaskModel.LIST_GROUP_COLORS.join(", ")}`);
-        }
-        return color;
     }
 
     private static clamp_index(index: number | null, length: number): number {

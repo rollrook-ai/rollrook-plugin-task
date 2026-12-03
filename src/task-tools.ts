@@ -1,6 +1,6 @@
 import { InvalidParamsError } from "@rollrook/sdk";
 import type { JsonObject, JsonValue, ToolPreview, ToolResult } from "@rollrook/sdk";
-import type { GroupChanges, GroupColor, Task, TaskChanges, TaskDocument, TaskGroup, TaskOp } from "./task-model.js";
+import type { GroupChanges, Task, TaskChanges, TaskDocument, TaskGroup, TaskOp } from "./task-model.js";
 import { TaskError } from "./task-error.js";
 import { TaskModel } from "./task-model.js";
 import { TaskTime } from "./task-time.js";
@@ -308,7 +308,6 @@ export class TaskTools {
             kind: "add_group",
             id,
             title,
-            color: TaskTools.optional_color(input) ?? TaskModel.next_group_color(document),
             index: null,
         });
         return {
@@ -334,14 +333,9 @@ export class TaskTools {
             changes.title = title;
             undo_input["title"] = group.title;
         }
-        const color = TaskTools.optional_color(input);
-        if (color !== undefined) {
-            changes.color = color;
-            undo_input["color"] = group.color;
-        }
         const position = TaskTools.optional_integer(input, "position");
         if (Object.keys(changes).length === 0 && position === undefined) {
-            throw new InvalidParamsError("update_group needs a title, a color or a position");
+            throw new InvalidParamsError("update_group needs a title or a position");
         }
         let next = document;
         if (Object.keys(changes).length > 0) {
@@ -458,7 +452,6 @@ export class TaskTools {
         return {
             id: group.id,
             title: group.title,
-            color: group.color,
             position: group.order,
             open_count: list_tasks.filter((task: Task) => !task.is_done).length,
             done_count: list_tasks.filter((task: Task) => task.is_done).length,
@@ -605,17 +598,6 @@ export class TaskTools {
         }
         if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
             throw new InvalidParamsError(`${key} is a whole number from 0`);
-        }
-        return value;
-    }
-
-    private static optional_color(input: JsonObject): GroupColor | undefined {
-        const value = TaskTools.optional_string(input, "color");
-        if (value === undefined) {
-            return undefined;
-        }
-        if (!TaskModel.is_group_color(value)) {
-            throw new InvalidParamsError(`color is one of ${TaskModel.LIST_GROUP_COLORS.join(", ")}`);
         }
         return value;
     }

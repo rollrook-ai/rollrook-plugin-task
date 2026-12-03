@@ -1,4 +1,4 @@
-import type { GroupColor, TaskGroup } from "../task-model.js";
+import type { TaskGroup } from "../task-model.js";
 import { TaskModel } from "../task-model.js";
 import type { TaskBoard } from "./task-board.js";
 import { Dom } from "./dom.js";
@@ -7,22 +7,10 @@ import { Menu } from "./menu.js";
 
 /**
  * The page's column of groups: every task first, then each group with its
- * color and open count. A group is renamed in place, recolored, made the
- * default or deleted from its menu, and dragged to reorder; a task dragged
- * onto a group moves there.
+ * open count. A group is renamed in place, made the default or deleted from
+ * its menu, and dragged to reorder; a task dragged onto a group moves there.
  */
 export class GroupColumn {
-    static readonly map_color_names: Record<GroupColor, string> = {
-        blue: "Blue",
-        indigo: "Indigo",
-        violet: "Violet",
-        pink: "Pink",
-        red: "Red",
-        green: "Green",
-        teal: "Teal",
-        navy: "Navy",
-    };
-
     private readonly board: TaskBoard;
     private readonly everywhere = Dom.element("button", "nav-item");
     private readonly list = Dom.element("div", "group-list");
@@ -152,7 +140,7 @@ export class GroupColumn {
             title.title = "New tasks go here";
         }
         item.replaceChildren(
-            Dom.dot(TaskModel.map_group_colors[group.color]),
+            Dom.icon(Icons.LIST, "nav-icon"),
             title,
             Dom.element("span", "nav-count", count === 0 ? "" : String(count)),
             more,
@@ -175,21 +163,6 @@ export class GroupColumn {
                 action: () => {
                     if (!is_default) {
                         this.board.make_default_group(group_id);
-                    }
-                },
-            },
-            { kind: "separator" },
-            {
-                kind: "swatches",
-                selected: group.color,
-                list_colors: TaskModel.LIST_GROUP_COLORS.map((color: GroupColor) => ({
-                    key: color,
-                    color: TaskModel.map_group_colors[color],
-                    label: GroupColumn.map_color_names[color],
-                })),
-                action: (key: string) => {
-                    if (TaskModel.is_group_color(key)) {
-                        this.board.recolor_group(group_id, key);
                     }
                 },
             },

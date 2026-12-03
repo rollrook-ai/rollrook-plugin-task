@@ -3,7 +3,6 @@ import "./styles/tasks.css";
 import "./styles/page.css";
 import { events, theme } from "@rollrook/sdk";
 import manifest from "../rollrook-plugin.json";
-import { TaskModel } from "./task-model.js";
 import { Dom } from "./ui/dom.js";
 import { GroupColumn } from "./ui/group-column.js";
 import { Icons } from "./ui/icons.js";
@@ -40,7 +39,7 @@ class TasksPage {
         this.board.listen(() => {
             const group = this.board.scope_group();
             title.replaceChildren(
-                group === undefined ? Dom.icon(Icons.INBOX, "title-icon") : Dom.dot(TaskModel.map_group_colors[group.color]),
+                Dom.icon(group === undefined ? Icons.INBOX : Icons.LIST, "title-icon"),
                 Dom.element("span", "", this.board.scope_title()),
             );
             column.render();

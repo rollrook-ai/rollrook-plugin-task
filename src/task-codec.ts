@@ -76,19 +76,13 @@ export class TaskCodec {
         }
         const kind = raw["kind"];
         switch (kind) {
-            case "add_group": {
-                const color = raw["color"];
-                if (!TaskModel.is_group_color(color)) {
-                    throw new TaskError("add_group needs a color");
-                }
+            case "add_group":
                 return {
                     kind,
                     id: TaskCodec.text(raw, "id"),
                     title: TaskCodec.text(raw, "title"),
-                    color,
                     index: TaskCodec.index(raw),
                 };
-            }
             case "update_group":
                 return { kind, id: TaskCodec.text(raw, "id"), changes: TaskCodec.group_changes(raw["changes"]) };
             case "move_group":
@@ -137,7 +131,6 @@ export class TaskCodec {
         return {
             id: raw["id"],
             title: raw["title"],
-            color: TaskModel.is_group_color(raw["color"]) ? raw["color"] : "blue",
             order: raw["order"],
         };
     }
@@ -199,9 +192,6 @@ export class TaskCodec {
         const changes: GroupChanges = {};
         if (typeof raw["title"] === "string") {
             changes.title = raw["title"];
-        }
-        if (TaskModel.is_group_color(raw["color"])) {
-            changes.color = raw["color"];
         }
         return changes;
     }

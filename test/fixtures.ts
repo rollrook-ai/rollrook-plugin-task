@@ -35,8 +35,8 @@ export function add_task(id: string, fields: Partial<Extract<TaskOp, { kind: "ad
 /** Two groups, Work and Home, and a small tree of tasks in Work. */
 export function sample(): TaskDocument {
     return build([
-        { kind: "add_group", id: "work", title: "Work", color: "blue", index: null },
-        { kind: "add_group", id: "home", title: "Home", color: "green", index: null },
+        { kind: "add_group", id: "work", title: "Work", index: null },
+        { kind: "add_group", id: "home", title: "Home", index: null },
         add_task("report", { title: "Write the report", due: "2026-12-03" }),
         add_task("outline", { parent_id: "report", title: "Outline" }),
         add_task("draft", { parent_id: "report", title: "Draft", due: "2026-12-02T18:00" }),

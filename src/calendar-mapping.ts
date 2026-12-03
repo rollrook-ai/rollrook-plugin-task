@@ -1,6 +1,5 @@
 import type { CalendarItem, CalendarMove } from "@rollrook/sdk";
 import type { Task, TaskChanges, TaskDocument } from "./task-model.js";
-import { TaskModel } from "./task-model.js";
 import { TaskTime } from "./task-time.js";
 
 /**
@@ -32,7 +31,7 @@ export class CalendarMapping {
             if (task.is_done && !is_showing_done) {
                 continue;
             }
-            const item = CalendarMapping.item(document, task);
+            const item = CalendarMapping.item(task);
             if (item !== undefined) {
                 list_items.push(item);
             }
@@ -49,20 +48,15 @@ export class CalendarMapping {
     }
 
     /**
-     * @param document - the tasks
-     * @param task - one of them
+     * @param task - a task
      * @returns its calendar item, or undefined when it has no time
      */
-    static item(document: TaskDocument, task: Task): CalendarItem | undefined {
-        const group = TaskModel.group(document, task.group_id);
+    static item(task: Task): CalendarItem | undefined {
         const base: CalendarItem = {
             id: task.id,
             title: task.title,
             is_done: task.is_done,
         };
-        if (group !== undefined) {
-            base.color = TaskModel.map_group_colors[group.color];
-        }
         if (task.start === null && task.due === null) {
             return undefined;
         }

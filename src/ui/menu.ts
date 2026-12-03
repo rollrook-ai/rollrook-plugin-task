@@ -7,14 +7,11 @@ export type MenuEntry =
         kind: "item";
         label: string;
         icon?: string;
-        /** A group color shown before the label. */
-        color?: string;
         is_checked?: boolean;
         is_destructive?: boolean;
         action: () => void;
     }
-    | { kind: "separator" }
-    | { kind: "swatches"; list_colors: Array<{ key: string; color: string; label: string }>; selected: string; action: (key: string) => void };
+    | { kind: "separator" };
 
 /** Where a menu opens: under an element, or at the pointer. */
 export type MenuAnchor = { element: HTMLElement } | { x: number; y: number };
@@ -96,7 +93,7 @@ export class Menu {
         requestAnimationFrame(() => this.panel.classList.add("is-open"));
         document.addEventListener("pointerdown", this.on_pointer, true);
         document.addEventListener("keydown", this.on_key, true);
-        this.panel.querySelector<HTMLElement>("[role=menuitem], [role=menuitemradio]")?.focus({ preventScroll: true });
+        this.panel.querySelector<HTMLElement>("[role=menuitem]")?.focus({ preventScroll: true });
     }
 
     private close(): void {
@@ -123,7 +120,7 @@ export class Menu {
             return;
         }
         event.preventDefault();
-        const list_items = [...this.panel.querySelectorAll<HTMLElement>("[role=menuitem], [role=menuitemradio]")];
+        const list_items = [...this.panel.querySelectorAll<HTMLElement>("[role=menuitem]")];
         const index = list_items.findIndex((item: HTMLElement) => item === document.activeElement);
         const step = event.key === "ArrowDown" ? 1 : -1;
         list_items[(index + step + list_items.length) % list_items.length]?.focus();
@@ -135,24 +132,6 @@ export class Menu {
             separator.setAttribute("role", "separator");
             return separator;
         }
-        if (entry.kind === "swatches") {
-            const row = Dom.element("div", "menu-swatches");
-            for (const swatch of entry.list_colors) {
-                const button = Dom.element("button", "swatch");
-                button.type = "button";
-                button.title = swatch.label;
-                button.setAttribute("aria-label", swatch.label);
-                button.setAttribute("role", "menuitemradio");
-                button.setAttribute("aria-checked", String(swatch.key === entry.selected));
-                button.style.setProperty("--dot", swatch.color);
-                button.addEventListener("click", () => {
-                    this.close();
-                    entry.action(swatch.key);
-                });
-                row.append(button);
-            }
-            return row;
-        }
         const item = Dom.element("button", "menu-item");
         item.type = "button";
         item.setAttribute("role", "menuitem");
@@ -162,9 +141,7 @@ export class Menu {
             mark.innerHTML = Icons.CHECK;
         }
         item.append(mark);
-        if (entry.color !== undefined) {
-            item.append(Dom.dot(entry.color));
-        } else if (entry.icon !== undefined) {
+        if (entry.icon !== undefined) {
             item.append(Dom.icon(entry.icon, "menu-icon"));
         }
         item.append(Dom.element("span", "menu-label", entry.label));

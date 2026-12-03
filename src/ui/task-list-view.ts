@@ -201,10 +201,6 @@ export class TaskListView {
             element.append(button);
             return;
         }
-        const group = section.group_id === null ? undefined : TaskModel.group(this.board.document, section.group_id);
-        if (group !== undefined) {
-            element.append(Dom.dot(TaskModel.map_group_colors[group.color]));
-        }
         element.append(Dom.element("span", "", section.title), Dom.element("span", "section-count", String(section.list_rows.length)));
     }
 
@@ -258,8 +254,6 @@ export class TaskListView {
         element.dataset["checked"] = String(is_checked);
         element.dataset["depth"] = String(row.depth);
         element.style.setProperty("--depth", String(row.depth));
-        const row_group = TaskModel.group(this.board.document, task.group_id);
-        element.style.setProperty("--group", row_group === undefined ? "var(--rr-accent)" : TaskModel.map_group_colors[row_group.color]);
         element.draggable = true;
         element.classList.toggle("is-done", is_checked);
         element.classList.toggle("is-selected", this.board.selected_id === task.id);
@@ -341,7 +335,7 @@ export class TaskListView {
             const group = TaskModel.group(this.board.document, task.group_id);
             if (group !== undefined) {
                 const chip = Dom.element("span", "chip group-chip");
-                chip.append(Dom.dot(TaskModel.map_group_colors[group.color]), Dom.element("span", "", group.title));
+                chip.append(Dom.icon(Icons.LIST, "chip-icon"), Dom.element("span", "", group.title));
                 meta.append(chip);
             }
         }
