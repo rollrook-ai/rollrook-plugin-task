@@ -13,10 +13,10 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@rollrook-ai/sdk": "file:../rollrook-sdk/packages/sdk"
+    "@rollrook-ai/sdk": "^0.1.0"
   },
   "devDependencies": {
-    "@rollrook-ai/plugin-cli": "file:../rollrook-sdk/packages/cli",
+    "@rollrook-ai/plugin-cli": "^0.1.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2",
