@@ -1,6 +1,6 @@
 import { Wire } from "@rollrook/sdk";
 import type { JsonValue } from "@rollrook/sdk";
-import type { GroupChanges, Task, TaskChanges, TaskDocument, TaskGroup, TaskOp, TrashEntry } from "./task-model.js";
+import type { GroupChanges, Task, TaskChanges, TaskDocument, TaskGroup, TaskOp, TaskStatus, TrashEntry } from "./task-model.js";
 import { TaskError } from "./task-error.js";
 import { TaskModel } from "./task-model.js";
 
@@ -157,7 +157,7 @@ export class TaskCodec {
             notes: optional("notes") ?? "",
             start: optional("start"),
             due: optional("due"),
-            is_done: raw["is_done"] === true,
+            status: TaskCodec.status(raw),
             done_at: optional("done_at"),
             order: raw["order"],
             created_at: optional("created_at") ?? "",
@@ -213,10 +213,20 @@ export class TaskCodec {
                 changes[key] = value;
             }
         }
-        if (typeof raw["is_done"] === "boolean") {
-            changes.is_done = raw["is_done"];
+        if (TaskModel.is_status(raw["status"])) {
+            changes.status = raw["status"];
+        } else if (typeof raw["is_done"] === "boolean") {
+            changes.status = raw["is_done"] ? "done" : "todo";
         }
         return changes;
+    }
+
+    /** A task's status; documents from before statuses only say whether it is done. */
+    private static status(raw: Record<string, unknown>): TaskStatus {
+        if (TaskModel.is_status(raw["status"])) {
+            return raw["status"];
+        }
+        return raw["is_done"] === true ? "done" : "todo";
     }
 
     private static text(raw: Record<string, unknown>, key: string): string {

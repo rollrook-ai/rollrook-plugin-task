@@ -70,13 +70,13 @@ export class TaskFilter {
         const due_day = task.due === null ? null : TaskTime.day_of(task.due);
         switch (kind) {
             case "all":
-                return !task.is_done;
+                return !TaskModel.is_done(task);
             case "completed":
-                return task.is_done;
+                return TaskModel.is_done(task);
             case "overdue":
-                return !task.is_done && task.due !== null && TaskTime.is_past(task.due, now);
+                return !TaskModel.is_done(task) && task.due !== null && TaskTime.is_past(task.due, now);
             case "today":
-                if (task.is_done) {
+                if (TaskModel.is_done(task)) {
                     return false;
                 }
                 if (due_day === today || (due_day === null && start_day === today)) {
@@ -85,7 +85,7 @@ export class TaskFilter {
                 return start_day !== null && due_day !== null && start_day <= today && due_day > today;
             case "upcoming": {
                 const first_day = start_day ?? due_day;
-                return !task.is_done && first_day !== null && first_day > today;
+                return !TaskModel.is_done(task) && first_day !== null && first_day > today;
             }
         }
     }
@@ -115,7 +115,7 @@ export class TaskFilter {
             for (const group of list_groups) {
                 const list_rows: TaskRow[] = [];
                 for (const task of TaskModel.children(document, group.id, null)) {
-                    if (!task.is_done) {
+                    if (!TaskModel.is_done(task)) {
                         TaskFilter.add_tree(document, task, 0, set_folded, list_rows);
                     }
                 }
@@ -130,7 +130,7 @@ export class TaskFilter {
             }
             if (scope.kind === "group") {
                 const group_id = scope.group_id;
-                const list_done = TaskModel.children(document, group_id, null).filter((task: Task) => task.is_done);
+                const list_done = TaskModel.children(document, group_id, null).filter((task: Task) => TaskModel.is_done(task));
                 list_done.sort(TaskFilter.by_done_at);
                 if (list_done.length > 0) {
                     list_sections.push({
@@ -184,7 +184,7 @@ export class TaskFilter {
             task,
             depth,
             child_count: list_children.length,
-            done_child_count: list_children.filter((child: Task) => child.is_done).length,
+            done_child_count: list_children.filter((child: Task) => TaskModel.is_done(child)).length,
         };
     }
 

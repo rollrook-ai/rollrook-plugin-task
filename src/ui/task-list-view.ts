@@ -1,8 +1,10 @@
 import type { TaskRow, TaskSection } from "../task-filter.js";
 import { TaskFilter } from "../task-filter.js";
+import type { TaskStatus } from "../task-model.js";
 import { TaskModel } from "../task-model.js";
 import { TaskTime } from "../task-time.js";
 import type { DropPlace, TaskBoard } from "./task-board.js";
+import { CheckButton } from "./check-button.js";
 import { Dom } from "./dom.js";
 import { Icons } from "./icons.js";
 import { Menu } from "./menu.js";
@@ -249,7 +251,8 @@ export class TaskListView {
     private fill_row(element: HTMLElement, row: TaskRow, section: TaskSection): void {
         const task = row.task;
         const now = new Date();
-        const is_checked = task.is_done || this.board.is_checking(task.id);
+        const status = this.board.shown_status(task);
+        const is_checked = status === "done";
         const was_checked = element.dataset["checked"] === "true";
         element.dataset["checked"] = String(is_checked);
         element.dataset["depth"] = String(row.depth);
@@ -280,20 +283,15 @@ export class TaskListView {
             fold.setAttribute("aria-hidden", "true");
             element.removeAttribute("aria-expanded");
         }
-        const check = Dom.element("button", "check");
-        check.type = "button";
-        check.setAttribute("role", "checkbox");
-        check.setAttribute("aria-checked", String(is_checked));
-        check.title = is_checked ? "Mark as not done" : "Mark as done";
-        check.setAttribute("aria-label", check.title);
-        check.innerHTML = Icons.CHECK;
+        const check = CheckButton.make();
+        CheckButton.fill(check, status);
         if (is_checked && !was_checked && this.has_drawn && element.isConnected) {
             check.classList.add("is-popping");
         }
         check.onclick = () => this.board.toggle_done(task.id);
         const title = Dom.element("span", "row-title", task.title);
         const meta = Dom.element("span", "row-meta");
-        this.fill_meta(meta, row, now);
+        this.fill_meta(meta, row, status, now);
         const body = Dom.element("span", "row-body");
         body.append(title);
         if (meta.childElementCount > 0) {
@@ -302,8 +300,11 @@ export class TaskListView {
         element.replaceChildren(fold, check, body);
     }
 
-    private fill_meta(meta: HTMLElement, row: TaskRow, now: Date): void {
+    private fill_meta(meta: HTMLElement, row: TaskRow, status: TaskStatus, now: Date): void {
         const task = row.task;
+        if (status === "in_progress" || status === "blocked") {
+            meta.append(Dom.element("span", "status-label", TaskModel.map_status_titles[status]));
+        }
         if (row.child_count > 0) {
             const chip = Dom.element("span", "chip progress-chip");
             chip.title = `${row.done_child_count} of ${row.child_count} subtasks done`;
@@ -318,10 +319,10 @@ export class TaskListView {
         const time = task.due ?? task.start;
         if (time !== null) {
             const chip = Dom.element("span", "chip date-chip");
-            const is_overdue = task.due !== null && !task.is_done && TaskTime.is_past(task.due, now);
+            const is_overdue = task.due !== null && status !== "done" && TaskTime.is_past(task.due, now);
             const is_today = !is_overdue && TaskTime.day_of(time) === TaskTime.day_key(now);
             chip.classList.toggle("is-overdue", is_overdue);
-            chip.classList.toggle("is-today", is_today && !task.is_done);
+            chip.classList.toggle("is-today", is_today && status !== "done");
             const icon = task.due === null ? Icons.CALENDAR_CLOCK : Icons.CALENDAR;
             const label = task.start !== null && task.due !== null
                 ? TaskTime.range_label(task.start, task.due, now)
@@ -384,12 +385,14 @@ export class TaskListView {
                     requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".subtask-add input")?.focus());
                 },
             },
-            {
-                kind: "item",
-                label: task.is_done ? "Mark as not done" : "Mark as done",
-                icon: Icons.CIRCLE_CHECK,
-                action: () => this.board.toggle_done(task_id),
-            },
+            { kind: "separator" },
+            ...TaskModel.LIST_STATUSES.map((status: TaskStatus) => ({
+                kind: "item" as const,
+                label: TaskModel.map_status_titles[status],
+                icon: CheckButton.map_status_icons[status],
+                is_checked: task.status === status,
+                action: () => this.board.change_status(task_id, status),
+            })),
             { kind: "separator" },
             {
                 kind: "item",

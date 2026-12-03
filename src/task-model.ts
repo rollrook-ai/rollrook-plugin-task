@@ -1,6 +1,9 @@
 import { TaskError } from "./task-error.js";
 import { TaskTime } from "./task-time.js";
 
+/** Where a task stands; done is the only finished one. */
+export type TaskStatus = "todo" | "in_progress" | "blocked" | "done";
+
 /** A task list. */
 export type TaskGroup = {
     id: string;
@@ -21,8 +24,8 @@ export type Task = {
     start: string | null;
     /** A date or a date and time with its offset, or null. */
     due: string | null;
-    is_done: boolean;
-    /** When it was marked done, or null while open. */
+    status: TaskStatus;
+    /** When it was marked done, or null while not done. */
     done_at: string | null;
     /** Its place among the tasks of the same group and parent, from 0. */
     order: number;
@@ -54,7 +57,7 @@ export type TaskChanges = {
     notes?: string;
     start?: string | null;
     due?: string | null;
-    is_done?: boolean;
+    status?: TaskStatus;
 };
 
 /** Fields of a group a change may set. */
@@ -90,6 +93,17 @@ export type TaskOp =
  */
 export class TaskModel {
     static readonly DOCUMENT_VERSION = 1;
+
+    /** Every status, in the order the views offer them. */
+    static readonly LIST_STATUSES: readonly TaskStatus[] = ["todo", "in_progress", "blocked", "done"];
+
+    /** Each status as the views name it. */
+    static readonly map_status_titles: Record<TaskStatus, string> = {
+        todo: "To Do",
+        in_progress: "In Progress",
+        blocked: "Blocked",
+        done: "Done",
+    };
 
     static readonly DEFAULT_GROUP_TITLE = "Tasks";
 
@@ -262,10 +276,26 @@ export class TaskModel {
     /**
      * @param document - the document
      * @param group_id - a group
-     * @returns how many of its tasks, subtasks included, are open
+     * @returns how many of its tasks, subtasks included, are not done
      */
     static open_count(document: TaskDocument, group_id: string): number {
-        return document.list_tasks.filter((task: Task) => task.group_id === group_id && !task.is_done).length;
+        return document.list_tasks.filter((task: Task) => task.group_id === group_id && !TaskModel.is_done(task)).length;
+    }
+
+    /**
+     * @param task - a task
+     * @returns whether it is done
+     */
+    static is_done(task: Task): boolean {
+        return task.status === "done";
+    }
+
+    /**
+     * @param value - anything
+     * @returns whether it is a task status
+     */
+    static is_status(value: unknown): value is TaskStatus {
+        return TaskModel.LIST_STATUSES.some((status: TaskStatus) => status === value);
     }
 
     /**
@@ -348,7 +378,7 @@ export class TaskModel {
             notes: TaskModel.clean_notes(op.notes),
             start,
             due,
-            is_done: false,
+            status: "todo",
             done_at: null,
             order: 0,
             created_at: stamp,
@@ -372,9 +402,9 @@ export class TaskModel {
         }
         task.start = start;
         task.due = due;
-        if (changes.is_done !== undefined && changes.is_done !== task.is_done) {
-            task.is_done = changes.is_done;
-            task.done_at = changes.is_done ? stamp : null;
+        if (changes.status !== undefined && changes.status !== task.status) {
+            task.status = TaskModel.checked_status(changes.status);
+            task.done_at = task.status === "done" ? stamp : null;
         }
         task.updated_at = stamp;
     }
@@ -498,6 +528,13 @@ export class TaskModel {
         if (TaskTime.parse(start).date.getTime() > due_end.getTime()) {
             throw new TaskError("the start comes after the due");
         }
+    }
+
+    private static checked_status(status: string): TaskStatus {
+        if (!TaskModel.is_status(status)) {
+            throw new TaskError(`${status} is not a status: ${TaskModel.LIST_STATUSES.join(", ")}`);
+        }
+        return status;
     }
 
     private static clamp_index(index: number | null, length: number): number {

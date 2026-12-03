@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { TaskCodec } from "../src/task-codec.js";
 import { TaskModel } from "../src/task-model.js";
 
-/** A `tasks.json` as the first release wrote it, with group colors. */
+/** A `tasks.json` as the first release wrote it, with group colors and a done flag. */
 const OLD_DOCUMENT = {
     version: 1,
     revision: 7,
@@ -56,6 +56,36 @@ describe("TaskCodec", () => {
         ]);
         expect(document.list_trash[0]?.list_groups).toEqual([{ id: "old", title: "Old", order: 2 }]);
         expect(document.list_tasks.map((task) => task.id)).toEqual(["report", "plants"]);
+    });
+
+    it("reads the old done flag as done or to do, keeping the done time", () => {
+        const document = TaskCodec.document(OLD_DOCUMENT);
+        expect(TaskModel.task(document, "report")).toMatchObject({ status: "todo", done_at: null });
+        expect(TaskModel.task(document, "plants")).toMatchObject({ status: "done", done_at: "2026-12-02T08:00:00+08:00" });
+        expect(TaskModel.task(document, "report")).not.toHaveProperty("is_done");
+    });
+
+    it("reads statuses, and an unknown one as to do", () => {
+        const list_tasks = [
+            { id: "a", group_id: "work", title: "A", order: 0, status: "in_progress" },
+            { id: "b", group_id: "work", title: "B", order: 1, status: "blocked" },
+            { id: "c", group_id: "work", title: "C", order: 2, status: "someday" },
+            { id: "d", group_id: "work", title: "D", order: 3 },
+        ];
+        const document = TaskCodec.document({ list_groups: OLD_DOCUMENT.list_groups, list_tasks });
+        expect(document.list_tasks.map((task) => task.status)).toEqual(["in_progress", "blocked", "todo", "todo"]);
+        expect(TaskCodec.document(TaskCodec.json(document))).toEqual(document);
+    });
+
+    it("reads task changes with a status, or with the old done flag", () => {
+        expect(TaskCodec.op({ kind: "update_task", id: "a", changes: { status: "blocked" } }))
+            .toEqual({ kind: "update_task", id: "a", changes: { status: "blocked" } });
+        expect(TaskCodec.op({ kind: "update_task", id: "a", changes: { is_done: true } }))
+            .toEqual({ kind: "update_task", id: "a", changes: { status: "done" } });
+        expect(TaskCodec.op({ kind: "update_task", id: "a", changes: { is_done: false } }))
+            .toEqual({ kind: "update_task", id: "a", changes: { status: "todo" } });
+        expect(TaskCodec.op({ kind: "update_task", id: "a", changes: { status: "later" } }))
+            .toEqual({ kind: "update_task", id: "a", changes: {} });
     });
 
     it("reads group changes that still name a color", () => {

@@ -1,5 +1,6 @@
 import type { CalendarItem, CalendarMove } from "@rollrook/sdk";
 import type { Task, TaskChanges, TaskDocument } from "./task-model.js";
+import { TaskModel } from "./task-model.js";
 import { TaskTime } from "./task-time.js";
 
 /**
@@ -28,7 +29,7 @@ export class CalendarMapping {
     static items(document: TaskDocument, is_showing_done: boolean): CalendarItem[] {
         const list_items: CalendarItem[] = [];
         for (const task of document.list_tasks) {
-            if (task.is_done && !is_showing_done) {
+            if (TaskModel.is_done(task) && !is_showing_done) {
                 continue;
             }
             const item = CalendarMapping.item(task);
@@ -55,7 +56,7 @@ export class CalendarMapping {
         const base: CalendarItem = {
             id: task.id,
             title: task.title,
-            is_done: task.is_done,
+            is_done: TaskModel.is_done(task),
         };
         if (task.start === null && task.due === null) {
             return undefined;

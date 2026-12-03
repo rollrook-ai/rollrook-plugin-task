@@ -43,11 +43,19 @@ describe("CalendarMapping", () => {
     });
 
     it("draws done tasks as done in the layer's own color, or leaves them out", () => {
-        const document = TaskModel.apply(sample(), { kind: "update_task", id: "plants", changes: { is_done: true } }, NOW);
+        const document = TaskModel.apply(sample(), { kind: "update_task", id: "plants", changes: { status: "done" } }, NOW);
         const done_item = CalendarMapping.items(document, true).find((item) => item.id === "plants");
         expect(done_item).toMatchObject({ is_done: true });
         expect(done_item).not.toHaveProperty("color");
         expect(CalendarMapping.items(document, false).map((item) => item.id)).toEqual(["report", "draft", "review"]);
+    });
+
+    it("draws tasks in progress or blocked as not done", () => {
+        let document = TaskModel.apply(sample(), { kind: "update_task", id: "plants", changes: { status: "in_progress" } }, NOW);
+        document = TaskModel.apply(document, { kind: "update_task", id: "review", changes: { status: "blocked" } }, NOW);
+        const list_items = CalendarMapping.items(document, false);
+        expect(list_items.find((item) => item.id === "plants")).toMatchObject({ is_done: false });
+        expect(list_items.find((item) => item.id === "review")).toMatchObject({ is_done: false });
     });
 
     it("takes a drag back into the task, keeping whole days whole", () => {

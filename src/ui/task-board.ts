@@ -4,7 +4,7 @@ import { TaskClient } from "../task-client.js";
 import { TaskError } from "../task-error.js";
 import type { TaskFilterKind, TaskScope, TaskSection } from "../task-filter.js";
 import { TaskFilter } from "../task-filter.js";
-import type { Task, TaskChanges, TaskDocument, TaskGroup, TaskOp } from "../task-model.js";
+import type { Task, TaskChanges, TaskDocument, TaskGroup, TaskOp, TaskStatus } from "../task-model.js";
 import { TaskModel } from "../task-model.js";
 import { TaskSync } from "../task-sync.js";
 import { TaskTime } from "../task-time.js";
@@ -100,6 +100,14 @@ export class TaskBoard {
     }
 
     /**
+     * @param task - a task
+     * @returns its status as drawn: done while its check is being kept
+     */
+    shown_status(task: Task): TaskStatus {
+        return this.set_checking.has(task.id) ? "done" : task.status;
+    }
+
+    /**
      * @param scope - the group, or every group
      */
     show_scope(scope: TaskScope): void {
@@ -151,7 +159,7 @@ export class TaskBoard {
             }
         }
         this.scope = { kind: "group", group_id: task.group_id };
-        this.filter = task.is_done && task.parent_id === null ? "completed" : "all";
+        this.filter = TaskModel.is_done(task) && task.parent_id === null ? "completed" : "all";
         this.selected_id = task_id;
         this.revealed_id = task_id;
         clearTimeout(this.reveal_timer);
@@ -202,24 +210,40 @@ export class TaskBoard {
     }
 
     /**
-     * Check or uncheck a task; a check is drawn at once and kept a moment later.
+     * Check a task that is not done, whatever its status, or uncheck a done
+     * one back to to do; a check is drawn at once and kept a moment later.
      *
      * @param task_id - the task
      */
     toggle_done(task_id: string): void {
         const task = TaskModel.task(this.document, task_id);
-        if (task === undefined || this.set_checking.has(task_id)) {
+        if (task === undefined) {
             return;
         }
-        if (task.is_done) {
-            this.update_task(task_id, { is_done: false });
+        this.change_status(task_id, TaskModel.is_done(task) ? "todo" : "done");
+    }
+
+    /**
+     * Give a task a status; done is drawn at once and kept a moment later,
+     * so the row stays in place while its check fills.
+     *
+     * @param task_id - the task
+     * @param status - its new status
+     */
+    change_status(task_id: string, status: TaskStatus): void {
+        const task = TaskModel.task(this.document, task_id);
+        if (task === undefined || this.set_checking.has(task_id) || task.status === status) {
+            return;
+        }
+        if (status !== "done") {
+            this.update_task(task_id, { status });
             return;
         }
         this.set_checking.add(task_id);
         this.changed();
         setTimeout(() => {
             this.set_checking.delete(task_id);
-            this.update_task(task_id, { is_done: true });
+            this.update_task(task_id, { status: "done" });
         }, TaskBoard.CHECK_DELAY_MS);
     }
 

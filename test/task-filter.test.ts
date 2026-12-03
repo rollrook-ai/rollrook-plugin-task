@@ -10,14 +10,24 @@ const outline = (list_sections: TaskSection[]): Array<[string, string[]]> =>
 
 describe("TaskFilter", () => {
     it("shows a group's open tree and its finished tasks after it", () => {
-        let document = TaskModel.apply(sample(), { kind: "update_task", id: "review", changes: { is_done: true } }, NOW);
-        document = TaskModel.apply(document, { kind: "update_task", id: "outline", changes: { is_done: true } }, NOW);
+        let document = TaskModel.apply(sample(), { kind: "update_task", id: "review", changes: { status: "done" } }, NOW);
+        document = TaskModel.apply(document, { kind: "update_task", id: "outline", changes: { status: "done" } }, NOW);
         expect(outline(TaskFilter.sections(document, { kind: "group", group_id: "work" }, "all", new Set(), NOW))).toEqual([
             ["", ["report", "  outline", "  draft", "    figures"]],
             ["Completed", ["review"]],
         ]);
         const report_row = TaskFilter.sections(document, { kind: "group", group_id: "work" }, "all", new Set(), NOW)[0]?.list_rows[0];
         expect(report_row).toMatchObject({ child_count: 2, done_child_count: 1 });
+    });
+
+    it("keeps tasks in progress or blocked with the open ones", () => {
+        let document = TaskModel.apply(sample(), { kind: "update_task", id: "draft", changes: { status: "in_progress" } }, NOW);
+        document = TaskModel.apply(document, { kind: "update_task", id: "review", changes: { status: "blocked" } }, NOW);
+        expect(outline(TaskFilter.sections(document, { kind: "group", group_id: "work" }, "all", new Set(), NOW))).toEqual([
+            ["", ["report", "  outline", "  draft", "    figures", "review"]],
+        ]);
+        expect(outline(TaskFilter.sections(document, { kind: "everywhere" }, "overdue", new Set(), NOW))).toEqual([["", ["draft"]]]);
+        expect(TaskFilter.sections(document, { kind: "everywhere" }, "completed", new Set(), NOW)).toEqual([]);
     });
 
     it("hides the subtasks of folded tasks", () => {
@@ -42,8 +52,8 @@ describe("TaskFilter", () => {
     });
 
     it("lists finished tasks, the latest first", () => {
-        let document = TaskModel.apply(sample(), { kind: "update_task", id: "outline", changes: { is_done: true } }, NOW);
-        document = TaskModel.apply(document, { kind: "update_task", id: "plants", changes: { is_done: true } }, new Date(NOW.getTime() + 60_000));
+        let document = TaskModel.apply(sample(), { kind: "update_task", id: "outline", changes: { status: "done" } }, NOW);
+        document = TaskModel.apply(document, { kind: "update_task", id: "plants", changes: { status: "done" } }, new Date(NOW.getTime() + 60_000));
         expect(outline(TaskFilter.sections(document, { kind: "everywhere" }, "completed", new Set(), NOW))).toEqual([["", ["plants", "outline"]]]);
         expect(TaskFilter.sections(document, { kind: "everywhere" }, "overdue", new Set(), NOW).flatMap((section) => section.list_rows)).toHaveLength(1);
     });

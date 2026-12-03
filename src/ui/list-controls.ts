@@ -5,6 +5,7 @@ import type { TaskBoard } from "./task-board.js";
 import { Dom } from "./dom.js";
 import { Icons } from "./icons.js";
 import { Menu } from "./menu.js";
+import { Segmented } from "./segmented.js";
 
 /** The controls above a list: the filter, the group picker and the quick add field. */
 export class ListControls {
@@ -23,36 +24,17 @@ export class ListControls {
      * @returns the control and a function that draws it
      */
     static segmented(board: TaskBoard): { element: HTMLElement; render: () => void } {
-        const element = Dom.element("div", "segmented");
-        element.setAttribute("role", "tablist");
-        element.setAttribute("aria-label", "Filter");
-        const thumb = Dom.element("span", "segmented-thumb");
-        element.append(thumb);
-        const map_buttons = new Map<TaskFilterKind, HTMLButtonElement>();
-        for (const kind of TaskFilter.LIST_KINDS) {
-            const button = Dom.element("button", "segment", TaskFilter.map_titles[kind]);
-            button.type = "button";
-            button.setAttribute("role", "tab");
-            button.addEventListener("click", () => board.show_filter(kind));
-            map_buttons.set(kind, button);
-            element.append(button);
-        }
-        let has_placed = false;
-        const render = (): void => {
-            for (const [kind, button] of map_buttons) {
-                button.setAttribute("aria-selected", String(kind === board.filter));
-            }
-            const current = map_buttons.get(board.filter);
-            if (current === undefined || current.offsetWidth === 0) {
-                return;
-            }
-            thumb.classList.toggle("is-placed", has_placed);
-            thumb.style.width = `${current.offsetWidth}px`;
-            thumb.style.transform = `translateX(${current.offsetLeft}px)`;
-            has_placed = true;
-        };
-        new ResizeObserver(() => render()).observe(element);
-        return { element, render };
+        const control = new Segmented({
+            label: "Filter",
+            list_choices: TaskFilter.LIST_KINDS.map((kind: TaskFilterKind) => ({ key: kind, label: TaskFilter.map_titles[kind] })),
+            class_name: "segmented",
+            on_select: (key: string) => {
+                if (TaskFilter.is_kind(key)) {
+                    board.show_filter(key);
+                }
+            },
+        });
+        return { element: control.element, render: () => control.show(board.filter) };
     }
 
     /**

@@ -64,7 +64,7 @@
         },
         {
           "name": "list_tasks",
-          "description": "Find tasks and subtasks, in the order the user sees them. Open tasks only unless include_done is true. Each task comes with its id, group, parent, start, due, done state, notes and subtask counts; overdue tasks say so. Use the ids it returns with update_task and delete_task.",
+          "description": "Find tasks and subtasks, in the order the user sees them. Tasks not done only, unless include_done is true or status is done. Each task comes with its id, group, parent, start, due, status (todo, in_progress, blocked or done), notes and subtask counts; overdue tasks say so. Use the ids it returns with update_task and delete_task.",
           "input": {
             "type": "object",
             "properties": {
@@ -87,6 +87,16 @@
               "include_done": {
                 "type": "boolean",
                 "description": "Include finished tasks. Defaults to false."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "todo",
+                  "in_progress",
+                  "blocked",
+                  "done"
+                ],
+                "description": "Only tasks with this status."
               },
               "parent": {
                 "type": "string",
@@ -132,9 +142,19 @@
                 "type": "string",
                 "description": "Details, in plain text."
               },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "todo",
+                  "in_progress",
+                  "blocked",
+                  "done"
+                ],
+                "description": "Where it stands: todo (the default), in_progress, blocked or done."
+              },
               "done": {
                 "type": "boolean",
-                "description": "Add it already done."
+                "description": "Older form of status: true adds it done. Prefer status."
               }
             },
             "required": [
@@ -145,7 +165,7 @@
         },
         {
           "name": "update_task",
-          "description": "Change a task: its title, notes, start, due or done state, or move it to another group, under another task, or to another position among its siblings. Set start or due to null to clear it. Only the fields given change.",
+          "description": "Change a task: its title, notes, start, due or status, or move it to another group, under another task, or to another position among its siblings. Set start or due to null to clear it. Only the fields given change.",
           "input": {
             "type": "object",
             "properties": {
@@ -176,9 +196,19 @@
                 ],
                 "description": "ISO 8601 in the Mac's time zone: a date (2026-12-05) for a whole day, or a date and time (2026-12-05T14:30). null clears it."
               },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "todo",
+                  "in_progress",
+                  "blocked",
+                  "done"
+                ],
+                "description": "todo, in_progress, blocked or done. Done records when it was finished; any other status clears that."
+              },
               "done": {
                 "type": "boolean",
-                "description": "true marks it done, false opens it again."
+                "description": "Older form of status: true marks it done, false sets it to todo. Prefer status."
               },
               "group": {
                 "type": "string",

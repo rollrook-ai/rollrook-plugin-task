@@ -58,11 +58,27 @@ describe("TaskModel", () => {
         expect(TaskModel.children(document, "work", null).map((task) => task.order)).toEqual([0, 1, 2]);
     });
 
-    it("marks done and open again, with the time it was done", () => {
-        const done = TaskModel.apply(sample(), { kind: "update_task", id: "outline", changes: { is_done: true } }, NOW);
-        expect(TaskModel.task(done, "outline")).toMatchObject({ is_done: true, done_at: "2026-12-03T10:00:00+08:00" });
-        const open = TaskModel.apply(done, { kind: "update_task", id: "outline", changes: { is_done: false } }, NOW);
-        expect(TaskModel.task(open, "outline")).toMatchObject({ is_done: false, done_at: null });
+    it("adds tasks to do and marks done and open again, with the time it was done", () => {
+        expect(TaskModel.task(sample(), "outline")).toMatchObject({ status: "todo", done_at: null });
+        const done = TaskModel.apply(sample(), { kind: "update_task", id: "outline", changes: { status: "done" } }, NOW);
+        expect(TaskModel.task(done, "outline")).toMatchObject({ status: "done", done_at: "2026-12-03T10:00:00+08:00" });
+        const open = TaskModel.apply(done, { kind: "update_task", id: "outline", changes: { status: "todo" } }, NOW);
+        expect(TaskModel.task(open, "outline")).toMatchObject({ status: "todo", done_at: null });
+    });
+
+    it("moves through every status, keeping the done time only while done", () => {
+        const later = new Date(NOW.getTime() + 60_000);
+        let document = TaskModel.apply(sample(), { kind: "update_task", id: "outline", changes: { status: "in_progress" } }, NOW);
+        expect(TaskModel.task(document, "outline")).toMatchObject({ status: "in_progress", done_at: null });
+        document = TaskModel.apply(document, { kind: "update_task", id: "outline", changes: { status: "blocked" } }, NOW);
+        expect(TaskModel.task(document, "outline")).toMatchObject({ status: "blocked", done_at: null });
+        expect(TaskModel.open_count(document, "work")).toBe(5);
+        document = TaskModel.apply(document, { kind: "update_task", id: "outline", changes: { status: "done" } }, NOW);
+        expect(TaskModel.open_count(document, "work")).toBe(4);
+        document = TaskModel.apply(document, { kind: "update_task", id: "outline", changes: { status: "done", title: "Outline it" } }, later);
+        expect(TaskModel.task(document, "outline")).toMatchObject({ status: "done", done_at: "2026-12-03T10:00:00+08:00" });
+        document = TaskModel.apply(document, { kind: "update_task", id: "outline", changes: { status: "in_progress" } }, later);
+        expect(TaskModel.task(document, "outline")).toMatchObject({ status: "in_progress", done_at: null });
     });
 
     it("refuses a start after the due, but takes a time within a whole due day", () => {

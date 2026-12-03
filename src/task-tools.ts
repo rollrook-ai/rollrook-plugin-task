@@ -1,6 +1,6 @@
 import { InvalidParamsError } from "@rollrook/sdk";
 import type { JsonObject, JsonValue, ToolPreview, ToolResult } from "@rollrook/sdk";
-import type { GroupChanges, Task, TaskChanges, TaskDocument, TaskGroup, TaskOp } from "./task-model.js";
+import type { GroupChanges, Task, TaskChanges, TaskDocument, TaskGroup, TaskOp, TaskStatus } from "./task-model.js";
 import { TaskError } from "./task-error.js";
 import { TaskModel } from "./task-model.js";
 import { TaskTime } from "./task-time.js";
@@ -136,7 +136,8 @@ export class TaskTools {
         const text = TaskTools.optional_string(input, "text")?.toLocaleLowerCase();
         const due_from = TaskTools.optional_time(input, "due_from");
         const due_to = TaskTools.optional_time(input, "due_to");
-        const is_including_done = TaskTools.optional_boolean(input, "include_done") ?? false;
+        const status = TaskTools.optional_status(input);
+        const is_including_done = (TaskTools.optional_boolean(input, "include_done") ?? false) || status === "done";
         const parent = TaskTools.optional_string(input, "parent");
         const limit = Math.min(TaskTools.optional_integer(input, "limit") ?? TaskTools.LIST_DEFAULT_LIMIT, TaskTools.LIST_MAX_LIMIT);
         if (parent !== undefined && parent !== "none") {
@@ -151,7 +152,10 @@ export class TaskTools {
             if (group !== undefined && task.group_id !== group.id) {
                 return false;
             }
-            if (!is_including_done && task.is_done) {
+            if (!is_including_done && TaskModel.is_done(task)) {
+                return false;
+            }
+            if (status !== undefined && task.status !== status) {
                 return false;
             }
             if (parent === "none" && task.parent_id !== null) {
@@ -210,8 +214,9 @@ export class TaskTools {
             due: TaskTools.optional_time(input, "due"),
             index: null,
         });
-        if (TaskTools.optional_boolean(input, "done") === true) {
-            next = await this.repository.apply({ kind: "update_task", id, changes: { is_done: true } });
+        const status = TaskTools.status_input(input);
+        if (status !== undefined && status !== "todo") {
+            next = await this.repository.apply({ kind: "update_task", id, changes: { status } });
         }
         const added = this.require_task(next, id);
         const place = parent === undefined ? group.title : `“${parent.title}”`;
@@ -244,10 +249,10 @@ export class TaskTools {
             changes.due = TaskTools.optional_time(input, "due");
             undo_input["due"] = task.due;
         }
-        const is_done = TaskTools.optional_boolean(input, "done");
-        if (is_done !== undefined) {
-            changes.is_done = is_done;
-            undo_input["done"] = task.is_done;
+        const status = TaskTools.status_input(input);
+        if (status !== undefined) {
+            changes.status = status;
+            undo_input["status"] = task.status;
         }
         const move = this.task_move(document, task, input);
         if (Object.keys(changes).length === 0 && move === undefined) {
@@ -453,8 +458,8 @@ export class TaskTools {
             id: group.id,
             title: group.title,
             position: group.order,
-            open_count: list_tasks.filter((task: Task) => !task.is_done).length,
-            done_count: list_tasks.filter((task: Task) => task.is_done).length,
+            open_count: list_tasks.filter((task: Task) => !TaskModel.is_done(task)).length,
+            done_count: list_tasks.filter((task: Task) => TaskModel.is_done(task)).length,
         };
     }
 
@@ -470,15 +475,15 @@ export class TaskTools {
             position: task.order,
             start: task.start,
             due: task.due,
-            done: task.is_done,
+            status: task.status,
             done_at: task.done_at,
             subtask_count: list_children.length,
-            open_subtask_count: list_children.filter((child: Task) => !child.is_done).length,
+            open_subtask_count: list_children.filter((child: Task) => !TaskModel.is_done(child)).length,
         };
         if (task.notes !== "") {
             view["notes"] = task.notes;
         }
-        if (task.due !== null && !task.is_done && TaskTime.is_past(task.due, this.repository.now())) {
+        if (task.due !== null && !TaskModel.is_done(task) && TaskTime.is_past(task.due, this.repository.now())) {
             view["overdue"] = true;
         }
         return view;
@@ -492,8 +497,8 @@ export class TaskTools {
         is_moved: boolean,
     ): string {
         const title = `“${after.title}”`;
-        if (changes.is_done !== undefined && changes.is_done !== before.is_done && Object.keys(changes).length === 1 && !is_moved) {
-            return changes.is_done ? `Completed ${title}` : `Reopened ${title}`;
+        if (changes.status !== undefined && changes.status !== before.status && Object.keys(changes).length === 1 && !is_moved) {
+            return TaskTools.status_summary(before.status, changes.status, title);
         }
         if (is_moved && Object.keys(changes).length === 0) {
             const parent = after.parent_id === null ? undefined : TaskModel.task(document, after.parent_id);
@@ -513,6 +518,19 @@ export class TaskTools {
             return after.due === null ? `Cleared the due date of ${title}` : `Set ${title} due ${TaskTools.time_words(after.due)}`;
         }
         return `Updated ${title}`;
+    }
+
+    private static status_summary(before: TaskStatus, after: TaskStatus, title: string): string {
+        switch (after) {
+            case "done":
+                return `Completed ${title}`;
+            case "in_progress":
+                return `Started ${title}`;
+            case "blocked":
+                return `Marked ${title} blocked`;
+            case "todo":
+                return before === "done" ? `Reopened ${title}` : `Marked ${title} to do`;
+        }
     }
 
     private static time_words(text: string): string {
@@ -587,6 +605,30 @@ export class TaskTools {
         }
         if (typeof value !== "boolean") {
             throw new InvalidParamsError(`${key} is true or false`);
+        }
+        return value;
+    }
+
+    /** The status a change asks for: `status`, or the older `done` read as done or to do. */
+    private static status_input(input: JsonObject): TaskStatus | undefined {
+        const status = TaskTools.optional_status(input);
+        if (status !== undefined) {
+            return status;
+        }
+        const is_done = TaskTools.optional_boolean(input, "done");
+        if (is_done === undefined) {
+            return undefined;
+        }
+        return is_done ? "done" : "todo";
+    }
+
+    private static optional_status(input: JsonObject): TaskStatus | undefined {
+        const value = TaskTools.optional_string(input, "status");
+        if (value === undefined) {
+            return undefined;
+        }
+        if (!TaskModel.is_status(value)) {
+            throw new InvalidParamsError(`status is one of ${TaskModel.LIST_STATUSES.join(", ")}`);
         }
         return value;
     }

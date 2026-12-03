@@ -5,12 +5,12 @@ description: Keep the user's tasks in the Tasks plugin — add, find, schedule, 
 
 # Tasks
 
-The user keeps their to-dos in the Tasks plugin: task lists called groups, each holding tasks, and tasks holding subtasks to any depth. A task has a title, optional notes, an optional start and an optional due, and is open or done. Tasks with a time show on the user's calendar. Use these tools whenever the user asks to remember, plan, schedule, check off, move or review something they have to do, or asks what is on their plate.
+The user keeps their to-dos in the Tasks plugin: task lists called groups, each holding tasks, and tasks holding subtasks to any depth. A task has a title, optional notes, an optional start and an optional due, and a status: `todo`, `in_progress`, `blocked` or `done`. Tasks with a time show on the user's calendar. Use these tools whenever the user asks to remember, plan, schedule, check off, move or review something they have to do, or asks what is on their plate.
 
 ## Reading first
 
 - Call `list_groups` before adding to a group you have not seen in this conversation. It also gives the current time (`now`) and the Mac's time zone; read relative dates such as "tomorrow" or "next Friday" against that `now`, not against your own idea of the date.
-- Call `list_tasks` to find a task's id before changing or deleting it. Narrow it with `group`, `text`, `due_from`/`due_to` or `parent` rather than listing everything. Finished tasks are left out unless `include_done` is true.
+- Call `list_tasks` to find a task's id before changing or deleting it. Narrow it with `group`, `text`, `due_from`/`due_to` or `parent` rather than listing everything. Finished tasks are left out unless `include_done` is true; `status` narrows to one status, such as what is blocked.
 - What is overdue: `list_tasks` marks those tasks with `overdue: true`. What is due today: `due_from` and `due_to` both set to today's date.
 
 ## Times
@@ -28,6 +28,11 @@ The user keeps their to-dos in the Tasks plugin: task lists called groups, each 
 
 - Break a task into steps by adding each with `parent` set to the task's id; subtasks stay in their parent's group.
 - Move a task with `update_task`: `group` moves it with its subtasks to the top level of that group, `parent` moves it under another task (`null` to the top level), `position` places it among its siblings.
+
+## Status
+
+- Set `status` with `update_task` as work moves: `in_progress` when the user starts on something, `blocked` when they are waiting on someone or something, `done` when it is finished, `todo` to put it back. Say "In Progress", "Blocked" and so on in plain words, never the raw values.
+- Only `done` counts as finished; tasks in progress or blocked still show as open and overdue.
 
 ## Changes and deletions
 

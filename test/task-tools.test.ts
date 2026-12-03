@@ -98,6 +98,10 @@ describe("TaskTools", () => {
         await tools.run("update_task", { id: "outline", done: true });
         expect(await titles({ parent: "report" })).toEqual(["draft"]);
         expect(await titles({ parent: "report", include_done: true })).toEqual(["outline", "draft"]);
+        await tools.run("update_task", { id: "review", status: "blocked" });
+        expect(await titles({ status: "blocked" })).toEqual(["review"]);
+        expect(await titles({ status: "done" })).toEqual(["outline"]);
+        await expect(tools.run("list_tasks", { status: "waiting" })).rejects.toBeInstanceOf(InvalidParamsError);
         const list_drafts = (await tools.run("list_tasks", { text: "draft" }))["tasks"];
         expect(Array.isArray(list_drafts) ? list_drafts[0] : undefined).toMatchObject({ overdue: true, parent: { id: "report", title: "Write the report" }, subtask_count: 1 });
     });
@@ -135,16 +139,32 @@ describe("TaskTools", () => {
 
     it("updates fields, marks done, and undoes back to what was", async () => {
         const result = await tools.run("update_task", { id: "report", title: "Write the final report", due: null, done: true, notes: "Send to Ana" });
-        expect(record(result["task"])).toMatchObject({ title: "Write the final report", due: null, done: true, notes: "Send to Ana" });
+        expect(record(result["task"])).toMatchObject({ title: "Write the final report", due: null, status: "done", done_at: "2026-12-03T10:00:00+08:00", notes: "Send to Ana" });
         expect(result.undo).toEqual({
             tool: "update_task",
-            input: { id: "report", title: "Write the report", notes: "", due: "2026-12-03", done: false },
+            input: { id: "report", title: "Write the report", notes: "", due: "2026-12-03", status: "todo" },
         });
         expect(result.summary).toBe("Updated “Write the final report”");
         expect((await tools.run("update_task", { id: "plants", done: true })).summary).toBe("Completed “Water the plants”");
         expect((await tools.run("update_task", { id: "plants", due: "2026-12-06T09:00" })).summary).toBe("Set “Water the plants” due Sun, Dec 6, 9:00 AM");
         await undo(result);
-        expect(TaskModel.task(repository.current, "report")).toMatchObject({ title: "Write the report", due: "2026-12-03", is_done: false, notes: "" });
+        expect(TaskModel.task(repository.current, "report")).toMatchObject({ title: "Write the report", due: "2026-12-03", status: "todo", done_at: null, notes: "" });
+    });
+
+    it("sets a status, reports it, and undoes it", async () => {
+        const started = await tools.run("update_task", { id: "review", status: "in_progress" });
+        expect(started.summary).toBe("Started “Review”");
+        expect(record(started["task"])).toMatchObject({ status: "in_progress", done_at: null });
+        expect(started.undo).toEqual({ tool: "update_task", input: { id: "review", status: "todo" } });
+        expect((await tools.run("update_task", { id: "review", status: "blocked" })).summary).toBe("Marked “Review” blocked");
+        expect((await tools.run("update_task", { id: "review", status: "todo" })).summary).toBe("Marked “Review” to do");
+        expect((await tools.run("update_task", { id: "review", done: true })).summary).toBe("Completed “Review”");
+        expect((await tools.run("update_task", { id: "review", done: false })).summary).toBe("Reopened “Review”");
+        await expect(tools.run("update_task", { id: "review", status: "later" })).rejects.toBeInstanceOf(InvalidParamsError);
+        const added = await tools.run("add_task", { title: "Fix the build", group: "work", status: "blocked" });
+        expect(record(added["task"])).toMatchObject({ status: "blocked" });
+        const added_done = await tools.run("add_task", { title: "Ship it", group: "work", done: true });
+        expect(record(added_done["task"])).toMatchObject({ status: "done", done_at: "2026-12-03T10:00:00+08:00" });
     });
 
     it("moves a task to another group or parent and undoes the move", async () => {

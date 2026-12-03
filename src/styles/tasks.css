@@ -322,6 +322,39 @@ button.check[aria-checked="true"] .icon {
     stroke-dashoffset: 0;
 }
 
+button.check::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    background: var(--rr-accent);
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.6);
+    transition: opacity 160ms var(--rr-ease), transform 220ms var(--ease-out);
+}
+
+button.check[data-status="in_progress"],
+button.check[data-status="blocked"] {
+    border-color: var(--rr-accent);
+}
+
+button.check[data-status="in_progress"]::before {
+    width: calc(100% - 6px);
+    height: calc(100% - 6px);
+    border-radius: 50%;
+    clip-path: inset(0 0 0 50%);
+    opacity: 1;
+    transform: translate(-50%, -50%);
+}
+
+button.check[data-status="blocked"]::before {
+    width: 50%;
+    height: 2px;
+    border-radius: 1px;
+    opacity: 1;
+    transform: translate(-50%, -50%);
+}
+
 button.check.is-popping {
     animation: check-pop 360ms var(--spring);
 }
@@ -357,6 +390,17 @@ button.check.large {
     color: var(--rr-secondary-text);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.status-label,
+.progress-chip {
+    flex: none;
+}
+
+.status-label {
+    color: var(--rr-secondary-text);
+    font-size: 12px;
     white-space: nowrap;
 }
 
@@ -542,12 +586,12 @@ button.check.large {
     left: 0;
     border-radius: 6px;
     background: var(--rr-surface);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+    box-shadow: 0 0 0 0.5px var(--rr-separator);
 }
 
 html[data-rr-scheme="dark"] .segmented-thumb {
     background: color-mix(in srgb, var(--rr-text) 16%, transparent);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    box-shadow: none;
 }
 
 .segmented-thumb.is-placed {
@@ -575,8 +619,23 @@ button.segment:active {
     transform: none;
 }
 
-button.segment[aria-selected="true"] {
+button.segment.is-selected {
     color: var(--rr-text);
+}
+
+.segmented.status-control {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+}
+
+.status-control button.segment {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 /* Toolbar buttons */

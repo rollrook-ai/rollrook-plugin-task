@@ -1,14 +1,16 @@
-import type { Task } from "../task-model.js";
+import type { Task, TaskStatus } from "../task-model.js";
 import { TaskModel } from "../task-model.js";
 import { TaskTime } from "../task-time.js";
 import type { TaskBoard } from "./task-board.js";
+import { CheckButton } from "./check-button.js";
 import { DateTimePicker } from "./date-time-picker.js";
 import { Dom } from "./dom.js";
 import { Icons } from "./icons.js";
 import { Menu } from "./menu.js";
+import { Segmented } from "./segmented.js";
 
 /**
- * The open task: its title and check, its group, start and due, its notes
+ * The open task: its title and check, its status, group, start and due, its notes
  * and its subtasks, each edited in place. A field the user is typing in is
  * left alone while changes from elsewhere arrive.
  */
@@ -21,7 +23,8 @@ export class TaskDetailView {
     private readonly panel: HTMLElement;
     private shown_id: string | null = null;
     private readonly crumb = Dom.element("button", "crumb");
-    private readonly check = Dom.element("button", "check large");
+    private readonly check = CheckButton.make("check large");
+    private readonly status_control: Segmented;
     private readonly title = Dom.element("textarea", "detail-title");
     private readonly group_button = Dom.element("button", "field-button");
     private readonly start_field = Dom.element("div", "field-value");
@@ -41,6 +44,16 @@ export class TaskDetailView {
     constructor(board: TaskBoard, panel: HTMLElement) {
         this.board = board;
         this.panel = panel;
+        this.status_control = new Segmented({
+            label: "Status",
+            list_choices: TaskModel.LIST_STATUSES.map((status: TaskStatus) => ({ key: status, label: TaskModel.map_status_titles[status] })),
+            class_name: "segmented status-control",
+            on_select: (key: string) => {
+                if (this.shown_id !== null && TaskModel.is_status(key)) {
+                    this.board.change_status(this.shown_id, key);
+                }
+            },
+        });
         panel.classList.add("detail");
         panel.setAttribute("aria-label", "Task");
         this.build();
@@ -89,9 +102,6 @@ export class TaskDetailView {
         bar.append(this.crumb, spacer, delete_button, close_button);
 
         const title_row = Dom.element("div", "detail-title-row");
-        this.check.type = "button";
-        this.check.setAttribute("role", "checkbox");
-        this.check.innerHTML = Icons.CHECK;
         this.check.addEventListener("click", () => {
             if (this.shown_id !== null) {
                 this.board.toggle_done(this.shown_id);
@@ -120,6 +130,7 @@ export class TaskDetailView {
         this.group_button.setAttribute("aria-haspopup", "menu");
         this.group_button.addEventListener("click", () => this.open_group_menu());
         fields.append(
+            TaskDetailView.field(Icons.STATUS, "Status", this.status_control.element),
             TaskDetailView.field(Icons.FOLDER, "Group", this.group_button),
             TaskDetailView.field(Icons.CALENDAR_CLOCK, "Start", this.start_field),
             TaskDetailView.field(Icons.FLAG, "Due", this.due_field),
@@ -160,13 +171,13 @@ export class TaskDetailView {
         this.crumb.hidden = parent === undefined;
         this.crumb.replaceChildren(Dom.icon(Icons.CHEVRON_LEFT, "crumb-icon"), Dom.element("span", "crumb-text", parent?.title ?? ""));
         this.crumb.title = parent === undefined ? "" : `Open “${parent.title}”`;
-        const is_checked = task.is_done || this.board.is_checking(task.id);
+        const status = this.board.shown_status(task);
+        const is_checked = status === "done";
         const was_checked = this.check.getAttribute("aria-checked") === "true";
-        this.check.setAttribute("aria-checked", String(is_checked));
-        this.check.title = is_checked ? "Mark as not done" : "Mark as done";
-        this.check.setAttribute("aria-label", this.check.title);
+        CheckButton.fill(this.check, status);
         this.check.classList.toggle("is-popping", is_checked && !was_checked);
         this.panel.classList.toggle("is-done", is_checked);
+        this.status_control.show(status);
         if (document.activeElement !== this.title) {
             this.title.value = task.title;
         }
@@ -198,7 +209,7 @@ export class TaskDetailView {
             button.textContent = key === "start" ? "Add start" : "Add due date";
         } else {
             const moment = TaskTime.parse(value);
-            const is_overdue = key === "due" && !task.is_done && TaskTime.is_past(value, now);
+            const is_overdue = key === "due" && !TaskModel.is_done(task) && TaskTime.is_past(value, now);
             button.classList.toggle("is-overdue", is_overdue);
             button.append(Dom.element("span", "field-text", TaskTime.field_label(value, now)));
             if (!moment.is_all_day) {
@@ -233,22 +244,17 @@ export class TaskDetailView {
 
     private fill_subtasks(task: Task): void {
         const list_children = TaskModel.children(this.board.document, task.group_id, task.id);
-        const done_count = list_children.filter((child: Task) => child.is_done).length;
+        const done_count = list_children.filter((child: Task) => TaskModel.is_done(child)).length;
         this.subtask_heading.replaceChildren(Dom.element("span", "", "Subtasks"));
         if (list_children.length > 0) {
             this.subtask_heading.append(Dom.element("span", "section-count", `${done_count}/${list_children.length}`));
         }
         const list_rows = list_children.map((child: Task) => {
             const row = Dom.element("div", "subtask");
-            row.classList.toggle("is-done", child.is_done || this.board.is_checking(child.id));
-            const check = Dom.element("button", "check");
-            check.type = "button";
-            check.setAttribute("role", "checkbox");
-            const is_checked = child.is_done || this.board.is_checking(child.id);
-            check.setAttribute("aria-checked", String(is_checked));
-            check.title = is_checked ? "Mark as not done" : "Mark as done";
-            check.setAttribute("aria-label", check.title);
-            check.innerHTML = Icons.CHECK;
+            const status = this.board.shown_status(child);
+            row.classList.toggle("is-done", status === "done");
+            const check = CheckButton.make();
+            CheckButton.fill(check, status);
             check.addEventListener("click", () => this.board.toggle_done(child.id));
             const open = Dom.element("button", "subtask-open");
             open.type = "button";

@@ -40,7 +40,7 @@ export class GroupColumn {
     /** Draw the groups and mark the shown one. */
     render(): void {
         const document = this.board.document;
-        const open_total = document.list_tasks.filter((task) => !task.is_done).length;
+        const open_total = document.list_tasks.filter((task) => !TaskModel.is_done(task)).length;
         this.everywhere.replaceChildren(
             Dom.icon(Icons.INBOX, "nav-icon"),
             Dom.element("span", "nav-title", "All tasks"),
