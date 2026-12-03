@@ -1266,8 +1266,9 @@ button.picker-day.is-outside {
 }
 
 button.picker-day.is-today {
-    color: var(--overdue);
-    font-weight: 600;
+    color: var(--rr-text);
+    font-weight: 700;
+    box-shadow: inset 0 0 0 1px var(--rr-separator);
 }
 
 button.picker-day[aria-pressed="true"] {
