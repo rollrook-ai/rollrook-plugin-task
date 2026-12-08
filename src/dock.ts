@@ -1,7 +1,7 @@
 import "@rollrook-ai/sdk/theme.css";
 import "./styles/tasks.css";
 import "./styles/dock.css";
-import { events, theme, ui } from "@rollrook-ai/sdk";
+import { events, theme, ui, visibility } from "@rollrook-ai/sdk";
 import manifest from "../rollrook-plugin.json";
 import { Dialog } from "./ui/dialog.js";
 import { Dom } from "./ui/dom.js";
@@ -61,12 +61,7 @@ class TasksDock {
                 ui.toast("This task no longer exists").catch((err: unknown) => console.error(err));
             }
         });
-        events.on("visibility", (change) => {
-            if (change.is_shown) {
-                this.board.changed();
-            }
-        });
-        setInterval(() => this.board.changed(), TasksDock.MINUTE_MS);
+        visibility.every(TasksDock.MINUTE_MS, () => this.board.changed());
         await this.board.start();
     }
 

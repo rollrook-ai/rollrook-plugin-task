@@ -1,7 +1,7 @@
 import "@rollrook-ai/sdk/theme.css";
 import "./styles/tasks.css";
 import "./styles/page.css";
-import { events, theme } from "@rollrook-ai/sdk";
+import { events, theme, visibility } from "@rollrook-ai/sdk";
 import manifest from "../rollrook-plugin.json";
 import { Dom } from "./ui/dom.js";
 import { GroupColumn } from "./ui/group-column.js";
@@ -54,16 +54,7 @@ class TasksPage {
         events.on("ticker.open", (open) => {
             this.board.open_ticker_item(open.group_id, open.item_id);
         });
-        events.on("visibility", (change) => {
-            if (change.is_shown) {
-                this.board.changed();
-            }
-        });
-        setInterval(() => {
-            if (document.visibilityState === "visible") {
-                this.board.changed();
-            }
-        }, TasksPage.MINUTE_MS);
+        visibility.every(TasksPage.MINUTE_MS, () => this.board.changed());
         await this.board.start();
     }
 }
