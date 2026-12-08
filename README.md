@@ -32,7 +32,7 @@ Its pane in Settings picks the list new tasks go to outside a window group.
     npm run dev        # the views in a browser, against the SDK's mock host
     npm test
     npm run build      # dist/, the plugin folder RollRook loads
-    npm run pack       # rollrook.tasks-1.0.1.rrplugin
+    npm run pack       # rollrook.tasks-1.1.0.rrplugin
 
 It depends on [@rollrook-ai/sdk](https://github.com/rollrook-ai/rollrook-sdk) and its command line through `file:../rollrook-sdk/...`, so a checkout of the SDK must sit beside this one.
 

@@ -1,7 +1,7 @@
 {
   "id": "rollrook.tasks",
   "name": "Tasks",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Task lists with subtasks, start and due times, on the calendar and for the assistant.",
   "publisher": "rollrook",
   "icon": "icon.svg",
