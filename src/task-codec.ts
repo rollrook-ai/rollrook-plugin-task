@@ -1,5 +1,5 @@
 import { Wire } from "@rollrook-ai/sdk";
-import type { JsonValue } from "@rollrook-ai/sdk";
+import type { JsonValue, ViewGroup } from "@rollrook-ai/sdk";
 import type { GroupChanges, Task, TaskChanges, TaskDocument, TaskGroup, TaskOp, TaskStatus, TrashEntry } from "./task-model.js";
 import { TaskError } from "./task-error.js";
 import { TaskModel } from "./task-model.js";
@@ -22,8 +22,10 @@ export class TaskCodec {
     }
 
     /**
-     * Read a document, leaving out groups and tasks it cannot read and tasks
-     * whose group or parent is gone.
+     * Read a document, leaving out groups and tasks it cannot read. Groups
+     * from version 1 are the user's own lists; a task whose group is gone
+     * moves to the top of the first of the user's lists, made as "Tasks"
+     * when there is none, and a task whose parent is gone to its group's top.
      *
      * @param raw - the parsed `tasks.json`, or a state a view received
      * @returns the document
@@ -37,17 +39,11 @@ export class TaskCodec {
             const group = TaskCodec.group(item);
             return group === undefined ? [] : [group];
         });
-        const set_group_ids = new Set(list_groups.map((group: TaskGroup) => group.id));
         const list_tasks = raw["list_tasks"].flatMap((item: unknown) => {
             const task = TaskCodec.task(item);
-            return task === undefined || !set_group_ids.has(task.group_id) ? [] : [task];
+            return task === undefined ? [] : [task];
         });
-        const set_task_ids = new Set(list_tasks.map((task: Task) => task.id));
-        for (const task of list_tasks) {
-            if (task.parent_id !== null && !set_task_ids.has(task.parent_id)) {
-                task.parent_id = null;
-            }
-        }
+        TaskCodec.adopt_orphans(list_groups, list_tasks);
         const list_trash = Array.isArray(raw["list_trash"])
             ? raw["list_trash"].flatMap((item: unknown) => {
                 const entry = TaskCodec.trash_entry(item);
@@ -82,6 +78,17 @@ export class TaskCodec {
                     id: TaskCodec.text(raw, "id"),
                     title: TaskCodec.text(raw, "title"),
                     index: TaskCodec.index(raw),
+                };
+            case "open_window_group":
+                return { kind, window_group: TaskCodec.window_group(raw["window_group"]) };
+            case "sync_window_groups":
+                if (!Array.isArray(raw["list_window_groups"])) {
+                    throw new TaskError("list_window_groups is an array");
+                }
+                return {
+                    kind,
+                    list_window_groups: raw["list_window_groups"].map((item: unknown) => TaskCodec.window_group(item)),
+                    is_removing: raw["is_removing"] === true,
                 };
             case "update_group":
                 return { kind, id: TaskCodec.text(raw, "id"), changes: TaskCodec.group_changes(raw["changes"]) };
@@ -119,6 +126,45 @@ export class TaskCodec {
         }
     }
 
+    /** Move tasks whose group is gone into the first of the user's lists, and tasks whose parent is gone to the top. */
+    private static adopt_orphans(list_groups: TaskGroup[], list_tasks: Task[]): void {
+        const set_group_ids = new Set(list_groups.map((group: TaskGroup) => group.id));
+        const set_task_ids = new Set(list_tasks.map((task: Task) => task.id));
+        const list_orphans = list_tasks.filter((task: Task) => !set_group_ids.has(task.group_id));
+        if (list_orphans.length > 0) {
+            const list_ordered = [...list_groups].sort((first: TaskGroup, second: TaskGroup) => first.order - second.order);
+            let home = list_ordered.find((group: TaskGroup) => group.window_group_id === null);
+            if (home === undefined) {
+                home = {
+                    id: TaskModel.new_id("g"),
+                    title: TaskModel.DEFAULT_GROUP_TITLE,
+                    order: list_groups.reduce((highest: number, group: TaskGroup) => Math.max(highest, group.order + 1), 0),
+                    window_group_id: null,
+                };
+                list_groups.push(home);
+            }
+            const home_id = home.id;
+            const set_orphan_ids = new Set(list_orphans.map((task: Task) => task.id));
+            let next_order = list_tasks
+                .filter((task: Task) => task.group_id === home_id && task.parent_id === null)
+                .reduce((highest: number, task: Task) => Math.max(highest, task.order + 1), 0);
+            for (const task of list_orphans) {
+                const is_under_orphan = task.parent_id !== null && set_orphan_ids.has(task.parent_id);
+                task.group_id = home_id;
+                if (!is_under_orphan) {
+                    task.parent_id = null;
+                    task.order = next_order;
+                    next_order += 1;
+                }
+            }
+        }
+        for (const task of list_tasks) {
+            if (task.parent_id !== null && !set_task_ids.has(task.parent_id)) {
+                task.parent_id = null;
+            }
+        }
+    }
+
     private static group(raw: unknown): TaskGroup | undefined {
         if (
             !Wire.is_record(raw)
@@ -132,6 +178,7 @@ export class TaskCodec {
             id: raw["id"],
             title: raw["title"],
             order: raw["order"],
+            window_group_id: typeof raw["window_group_id"] === "string" ? raw["window_group_id"] : null,
         };
     }
 
@@ -183,6 +230,13 @@ export class TaskCodec {
                 return task === undefined ? [] : [task];
             }),
         };
+    }
+
+    private static window_group(raw: unknown): ViewGroup {
+        if (!Wire.is_record(raw)) {
+            throw new TaskError("a window group is an object");
+        }
+        return { id: TaskCodec.text(raw, "id"), name: TaskCodec.text(raw, "name") };
     }
 
     private static group_changes(raw: unknown): GroupChanges {

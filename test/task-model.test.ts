@@ -27,7 +27,7 @@ describe("TaskTime", () => {
 describe("TaskModel", () => {
     it("starts with one group", () => {
         const document = TaskModel.initial(NOW);
-        expect(document.list_groups).toEqual([{ id: expect.any(String), title: "Tasks", order: 0 }]);
+        expect(document.list_groups).toEqual([{ id: expect.any(String), title: "Tasks", order: 0, window_group_id: null }]);
         expect(document.revision).toBe(1);
     });
 
@@ -145,5 +145,67 @@ describe("TaskModel", () => {
         expect(TaskModel.find_group(document, "home")?.id).toBe("home");
         expect(TaskModel.find_group(document, "WORK")?.id).toBe("work");
         expect(TaskModel.find_group(document, "Garden")).toBeUndefined();
+    });
+});
+
+describe("TaskModel window groups", () => {
+    const design = { id: "wg1", name: "Design" };
+    const launch = { id: "wg2", name: "Launch" };
+
+    it("makes a window group's list once, named for it, with the same id in every view", () => {
+        let document = TaskModel.apply(sample(), { kind: "open_window_group", window_group: design }, NOW);
+        document = TaskModel.apply(document, { kind: "open_window_group", window_group: { id: "wg1", name: "Other" } }, NOW);
+        const list = TaskModel.window_group_list(document, "wg1");
+        expect(list).toEqual({ id: "w_wg1", title: "Design", order: 2, window_group_id: "wg1" });
+        expect(document.list_groups).toHaveLength(3);
+        expect(ids(TaskModel.user_groups(document))).toEqual(["work", "home"]);
+        expect(TaskModel.first_user_group(document)?.id).toBe("work");
+    });
+
+    it("follows renames and keeps a list whose window group is missing until removals count", () => {
+        let document = TaskModel.apply(sample(), { kind: "open_window_group", window_group: design }, NOW);
+        document = TaskModel.apply(document, { kind: "open_window_group", window_group: launch }, NOW);
+        document = TaskModel.apply(document, {
+            kind: "sync_window_groups",
+            list_window_groups: [{ id: "wg1", name: "  Design  review " }],
+            is_removing: false,
+        }, NOW);
+        expect(TaskModel.window_group_list(document, "wg1")?.title).toBe("Design review");
+        expect(TaskModel.window_group_list(document, "wg2")?.title).toBe("Launch");
+    });
+
+    it("keeps a removed window group's list with tasks as the user's own, and drops an empty one", () => {
+        let document = TaskModel.apply(sample(), { kind: "open_window_group", window_group: design }, NOW);
+        document = TaskModel.apply(document, { kind: "open_window_group", window_group: launch }, NOW);
+        document = TaskModel.apply(document, add_task("mock", { group_id: "w_wg1", title: "Mock the page" }), NOW);
+        document = TaskModel.apply(document, { kind: "sync_window_groups", list_window_groups: [], is_removing: true }, NOW);
+        expect(TaskModel.groups(document).map((group) => [group.id, group.title, group.window_group_id, group.order])).toEqual([
+            ["work", "Work", null, 0],
+            ["home", "Home", null, 1],
+            ["w_wg1", "Design", null, 2],
+        ]);
+        expect(ids(TaskModel.user_groups(document))).toEqual(["work", "home", "w_wg1"]);
+        expect(TaskModel.task(document, "mock")?.group_id).toBe("w_wg1");
+    });
+
+    it("refuses to rename a window group's list by hand and tells when nothing changed", () => {
+        const document = TaskModel.apply(sample(), { kind: "open_window_group", window_group: design }, NOW);
+        expect(() => TaskModel.apply(document, { kind: "update_group", id: "w_wg1", changes: { title: "Mine" } }, NOW)).toThrow(TaskError);
+        const same = TaskModel.apply(document, { kind: "sync_window_groups", list_window_groups: [design], is_removing: true }, NOW);
+        expect(TaskModel.has_same_groups(document, same)).toBe(true);
+        const renamed = TaskModel.apply(document, { kind: "sync_window_groups", list_window_groups: [launch], is_removing: false }, NOW);
+        expect(TaskModel.has_same_groups(document, renamed)).toBe(true);
+        const gone = TaskModel.apply(document, { kind: "sync_window_groups", list_window_groups: [launch], is_removing: true }, NOW);
+        expect(TaskModel.has_same_groups(document, gone)).toBe(false);
+    });
+
+    it("restores a deleted window group's list with its link", () => {
+        let document = TaskModel.apply(sample(), { kind: "open_window_group", window_group: design }, NOW);
+        document = TaskModel.apply(document, add_task("mock", { group_id: "w_wg1" }), NOW);
+        document = TaskModel.apply(document, { kind: "delete_group", id: "w_wg1", trash_id: "x9" }, NOW);
+        expect(TaskModel.window_group_list(document, "wg1")).toBeUndefined();
+        document = TaskModel.apply(document, { kind: "restore", trash_id: "x9" }, NOW);
+        expect(TaskModel.window_group_list(document, "wg1")?.id).toBe("w_wg1");
+        expect(TaskModel.task(document, "mock")?.group_id).toBe("w_wg1");
     });
 });

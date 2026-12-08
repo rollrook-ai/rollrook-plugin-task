@@ -1,15 +1,21 @@
+import type { ViewGroup } from "@rollrook-ai/sdk";
 import { TaskError } from "./task-error.js";
 import { TaskTime } from "./task-time.js";
 
 /** Where a task stands; done is the only finished one. */
 export type TaskStatus = "todo" | "in_progress" | "blocked" | "done";
 
-/** A task list. */
+/**
+ * A task list: one of the user's own, or the list filed for one of
+ * RollRook's window groups, which takes that window group's name.
+ */
 export type TaskGroup = {
     id: string;
     title: string;
     /** Its place among the groups, from 0. */
     order: number;
+    /** The window group the list is filed for, or null for the user's own list. */
+    window_group_id: string | null;
 };
 
 /** A task, or a subtask when it has a parent. */
@@ -68,6 +74,8 @@ export type GroupChanges = {
 /** One change to the document, as views send them to the background view. */
 export type TaskOp =
     | { kind: "add_group"; id: string; title: string; index: number | null }
+    | { kind: "open_window_group"; window_group: ViewGroup }
+    | { kind: "sync_window_groups"; list_window_groups: ViewGroup[]; is_removing: boolean }
     | { kind: "update_group"; id: string; changes: GroupChanges }
     | { kind: "move_group"; id: string; index: number }
     | { kind: "delete_group"; id: string; trash_id: string }
@@ -92,7 +100,7 @@ export type TaskOp =
  * `apply` returns a new document and leaves the one given as it was.
  */
 export class TaskModel {
-    static readonly DOCUMENT_VERSION = 1;
+    static readonly DOCUMENT_VERSION = 2;
 
     /** Every status, in the order the views offer them. */
     static readonly LIST_STATUSES: readonly TaskStatus[] = ["todo", "in_progress", "blocked", "done"];
@@ -107,6 +115,9 @@ export class TaskModel {
 
     static readonly DEFAULT_GROUP_TITLE = "Tasks";
 
+    /** The title of a window group's list while the window group has no name. */
+    static readonly UNNAMED_WINDOW_GROUP_TITLE = "Window group";
+
     /** How many deletions the trash remembers. */
     static readonly TRASH_LIMIT = 20;
 
@@ -115,6 +126,9 @@ export class TaskModel {
     static readonly NOTES_MAX_LENGTH = 20_000;
 
     static readonly ID_LENGTH = 10;
+
+    /** What the id of a window group's list starts with; the rest is the window group's id. */
+    static readonly WINDOW_GROUP_ID_PREFIX = "w_";
 
     /**
      * @param now - when the document is made
@@ -168,6 +182,12 @@ export class TaskModel {
             case "add_group":
                 TaskModel.add_group(next, op.id, op.title, op.index);
                 break;
+            case "open_window_group":
+                TaskModel.open_window_group(next, op.window_group);
+                break;
+            case "sync_window_groups":
+                TaskModel.sync_window_groups(next, op.list_window_groups, op.is_removing);
+                break;
             case "update_group":
                 TaskModel.update_group(next, op.id, op.changes);
                 break;
@@ -212,6 +232,50 @@ export class TaskModel {
      */
     static group(document: TaskDocument, group_id: string): TaskGroup | undefined {
         return document.list_groups.find((group: TaskGroup) => group.id === group_id);
+    }
+
+    /**
+     * @param document - the document
+     * @returns the user's own lists in their order, those kept from removed window groups included
+     */
+    static user_groups(document: TaskDocument): TaskGroup[] {
+        return TaskModel.groups(document).filter((group: TaskGroup) => group.window_group_id === null);
+    }
+
+    /**
+     * @param document - the document
+     * @param window_group_id - a window group's id
+     * @returns the list filed for it, or undefined while it has none
+     */
+    static window_group_list(document: TaskDocument, window_group_id: string): TaskGroup | undefined {
+        return document.list_groups.find((group: TaskGroup) => group.window_group_id === window_group_id);
+    }
+
+    /**
+     * @param window_group_id - a window group's id
+     * @returns the id its list takes, the same in every view
+     */
+    static window_group_list_id(window_group_id: string): string {
+        return `${TaskModel.WINDOW_GROUP_ID_PREFIX}${window_group_id}`;
+    }
+
+    /**
+     * @param document - the document
+     * @returns the list new tasks go to when nothing names one: the first of the user's own lists, else the first list
+     */
+    static first_user_group(document: TaskDocument): TaskGroup | undefined {
+        return TaskModel.user_groups(document)[0] ?? TaskModel.groups(document)[0];
+    }
+
+    /**
+     * Whether two documents hold the same lists, with the same titles, places and window groups.
+     *
+     * @param first - a document
+     * @param second - another
+     * @returns true when no list differs
+     */
+    static has_same_groups(first: TaskDocument, second: TaskDocument): boolean {
+        return JSON.stringify(TaskModel.groups(first)) === JSON.stringify(TaskModel.groups(second));
     }
 
     /**
@@ -323,13 +387,71 @@ export class TaskModel {
             id,
             title: TaskModel.clean_title(title, "group"),
             order: 0,
+            window_group_id: null,
         });
         TaskModel.renumber(list_groups);
         document.list_groups = list_groups;
     }
 
+    /** Make a window group's list, named for it, unless it has one. */
+    private static open_window_group(document: TaskDocument, window_group: ViewGroup): void {
+        if (TaskModel.window_group_list(document, window_group.id) !== undefined) {
+            return;
+        }
+        const id = TaskModel.window_group_list_id(window_group.id);
+        if (TaskModel.group(document, id) !== undefined) {
+            throw new TaskError(`a group with the id ${id} exists`);
+        }
+        const list_groups = TaskModel.groups(document);
+        list_groups.push({
+            id,
+            title: TaskModel.window_group_title(window_group.name),
+            order: 0,
+            window_group_id: window_group.id,
+        });
+        TaskModel.renumber(list_groups);
+        document.list_groups = list_groups;
+    }
+
+    /**
+     * Follow the window groups: each list takes its window group's name; when
+     * removals count, a list whose window group is gone stays as the user's
+     * own if it holds a task, and goes if it is empty.
+     */
+    private static sync_window_groups(document: TaskDocument, list_window_groups: ViewGroup[], is_removing: boolean): void {
+        const map_names = new Map(list_window_groups.map((window_group: ViewGroup) => [window_group.id, window_group.name]));
+        const set_removed = new Set<string>();
+        for (const group of document.list_groups) {
+            if (group.window_group_id === null) {
+                continue;
+            }
+            const name = map_names.get(group.window_group_id);
+            if (name !== undefined) {
+                group.title = TaskModel.window_group_title(name);
+            } else if (is_removing) {
+                if (document.list_tasks.some((task: Task) => task.group_id === group.id)) {
+                    group.window_group_id = null;
+                } else {
+                    set_removed.add(group.id);
+                }
+            }
+        }
+        if (set_removed.size > 0) {
+            document.list_groups = TaskModel.groups(document).filter((group: TaskGroup) => !set_removed.has(group.id));
+            TaskModel.renumber(document.list_groups);
+        }
+    }
+
+    private static window_group_title(name: string): string {
+        const cleaned = name.replace(/\s+/g, " ").trim().slice(0, TaskModel.TITLE_MAX_LENGTH);
+        return cleaned === "" ? TaskModel.UNNAMED_WINDOW_GROUP_TITLE : cleaned;
+    }
+
     private static update_group(document: TaskDocument, id: string, changes: GroupChanges): void {
         const group = TaskModel.require_group(document, id);
+        if (changes.title !== undefined && group.window_group_id !== null) {
+            throw new TaskError(`${group.title} takes its window group's name; rename the window group instead`);
+        }
         if (changes.title !== undefined) {
             group.title = TaskModel.clean_title(changes.title, "group");
         }

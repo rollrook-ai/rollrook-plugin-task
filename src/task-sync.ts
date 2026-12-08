@@ -137,12 +137,12 @@ export class TaskSync {
      *
      * @param document - the tasks
      * @param settings - the settings
-     * @returns the default group when it exists, else the first, else undefined
+     * @returns the default group when it exists, else the first of the user's own lists, else the first list, else undefined
      */
     static default_group_id(document: TaskDocument, settings: TaskSettings): string | undefined {
         if (settings.default_group_id !== null && TaskModel.group(document, settings.default_group_id) !== undefined) {
             return settings.default_group_id;
         }
-        return TaskModel.groups(document)[0]?.id;
+        return TaskModel.first_user_group(document)?.id;
     }
 }
