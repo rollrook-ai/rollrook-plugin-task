@@ -46,9 +46,17 @@
       "default": null
     }
   ],
-  "permissions": [],
+  "permissions": [
+    "groups.read"
+  ],
   "contributes": {
     "calendar": {
+      "title": "Tasks"
+    },
+    "groupStats": {
+      "title": "Tasks"
+    },
+    "groupTicker": {
       "title": "Tasks"
     },
     "raven": {
