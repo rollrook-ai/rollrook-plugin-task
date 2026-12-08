@@ -1,4 +1,4 @@
-import type { JsonObject, ToolResult } from "@rollrook-ai/sdk";
+import type { JsonObject, ToolResult, WindowGroup } from "@rollrook-ai/sdk";
 import { InvalidParamsError } from "@rollrook-ai/sdk";
 import { beforeEach, describe, expect, it } from "vitest";
 import manifest from "../rollrook-plugin.json";
@@ -12,6 +12,7 @@ import { NOW, sample } from "./fixtures.js";
 class MemoryRepository implements TaskRepository {
     current: TaskDocument;
     default_group: string | null = null;
+    list_window_groups: WindowGroup[] = [];
 
     constructor(document: TaskDocument) {
         this.current = document;
@@ -32,6 +33,10 @@ class MemoryRepository implements TaskRepository {
 
     now(): Date {
         return NOW;
+    }
+
+    window_groups(): WindowGroup[] {
+        return this.list_window_groups;
     }
 }
 
@@ -77,9 +82,10 @@ describe("TaskTools", () => {
             time_zone: "Asia/Shanghai",
             default_group_id: null,
             groups: [
-                { id: "work", title: "Work", open_count: 5, done_count: 0 },
-                { id: "home", title: "Home", open_count: 1, done_count: 0 },
+                { id: "work", title: "Work", window_group: null, open_count: 5, done_count: 0 },
+                { id: "home", title: "Home", window_group: null, open_count: 1, done_count: 0 },
             ],
+            window_groups_without_list: [],
         });
     });
 
@@ -183,7 +189,7 @@ describe("TaskTools", () => {
     it("adds and updates groups and undoes both", async () => {
         const added = await tools.run("add_group", { title: "Garden" });
         const group = record(added["group"]);
-        expect(group).toEqual({ id: expect.any(String), title: "Garden", position: 2, open_count: 0, done_count: 0 });
+        expect(group).toEqual({ id: expect.any(String), title: "Garden", position: 2, window_group: null, open_count: 0, done_count: 0 });
         await expect(tools.run("add_group", { title: "garden" })).rejects.toThrow("a group called garden exists");
         const updated = await tools.run("update_group", { group: "Garden", title: "Yard", position: 0 });
         expect(record(updated["group"])).toMatchObject({ title: "Yard", position: 0 });
@@ -219,5 +225,72 @@ describe("TaskTools", () => {
         expect(TaskModel.groups(repository.current).map((group) => group.id)).toEqual(["work", "home", expect.any(String)]);
         expect(repository.current.list_tasks).toHaveLength(6);
         expect(() => tools.preview("add_task", {})).toThrow(InvalidParamsError);
+    });
+
+    describe("with window groups", () => {
+        const design = { id: "wg1", name: "Design" };
+        const launch = { id: "wg2", name: "Launch" };
+        const in_design = { conversation_id: "c1", group: design };
+
+        beforeEach(() => {
+            repository.list_window_groups = [design, launch];
+        });
+
+        it("lists each list with its window group, and the window groups without a list", async () => {
+            await tools.run("add_task", { title: "Mock the page" }, in_design);
+            const result = await tools.run("list_groups", {});
+            expect(result["groups"]).toEqual([
+                expect.objectContaining({ id: "work", window_group: null }),
+                expect.objectContaining({ id: "home", window_group: null }),
+                expect.objectContaining({ id: "w_wg1", title: "Design", window_group: { id: "wg1", name: "Design" }, open_count: 1 }),
+            ]);
+            expect(result["window_groups_without_list"]).toEqual([{ id: "wg2", name: "Launch" }]);
+        });
+
+        it("files a task into the conversation's window group, making its list", async () => {
+            const result = await tools.run("add_task", { title: "Mock the page" }, in_design);
+            expect(record(result["task"])).toMatchObject({ group: { id: "w_wg1", title: "Design" } });
+            expect(result.summary).toBe("Added “Mock the page” to Design");
+            await tools.run("add_task", { title: "Pick fonts" }, in_design);
+            expect(repository.current.list_groups.filter((group) => group.window_group_id === "wg1")).toHaveLength(1);
+            expect(TaskModel.children(repository.current, "w_wg1", null).map((task) => task.title)).toEqual(["Mock the page", "Pick fonts"]);
+        });
+
+        it("files into a window group the store has not heard of when the request names it", async () => {
+            const result = await tools.run("add_task", { title: "Sketch" }, { conversation_id: null, group: { id: "wg9", name: "New" } });
+            expect(record(result["task"])).toMatchObject({ group: { id: "w_wg9", title: "New" } });
+        });
+
+        it("lets a named group or a parent win over the conversation's window group", async () => {
+            expect(record((await tools.run("add_task", { title: "Call", group: "Home" }, in_design))["task"])).toMatchObject({ group: { id: "home" } });
+            expect(record((await tools.run("add_task", { title: "Tables", parent: "draft" }, in_design))["task"])).toMatchObject({ group: { id: "work" } });
+            expect(TaskModel.window_group_list(repository.current, "wg1")).toBeUndefined();
+        });
+
+        it("names a window group by its name or id, in add_task, list_tasks and update_task", async () => {
+            expect(record((await tools.run("add_task", { title: "Ship", group: "launch" }))["task"])).toMatchObject({ group: { id: "w_wg2" } });
+            expect(record((await tools.run("add_task", { title: "Brief", group: "wg1" }))["task"])).toMatchObject({ group: { id: "w_wg1" } });
+            expect((await tools.run("list_tasks", { group: "Launch" })).summary).toBe("Found 1 task in Launch");
+            expect((await tools.run("list_tasks", { group: "wg2" })).summary).toBe("Found 1 task in Launch");
+            await tools.run("update_task", { id: "plants", group: "Design" });
+            expect(TaskModel.task(repository.current, "plants")?.group_id).toBe("w_wg1");
+            await expect(tools.run("add_task", { title: "x", group: "Garden" })).rejects.toThrow("the groups are Work, Home, Launch, Design");
+        });
+
+        it("reads a window group without a list as empty, without making one", async () => {
+            expect((await tools.run("list_tasks", { group: "Design" })).summary).toBe("Found 0 tasks in Design");
+            expect(TaskModel.window_group_list(repository.current, "wg1")).toBeUndefined();
+        });
+
+        it("falls back to the only user list outside a window group", async () => {
+            await tools.run("delete_group", { group: "home" });
+            await tools.run("add_task", { title: "Mock" }, in_design);
+            expect(record((await tools.run("add_task", { title: "Anywhere" }))["task"])).toMatchObject({ group: { id: "work" } });
+        });
+
+        it("refuses to rename a window group's list", async () => {
+            await tools.run("add_task", { title: "Mock" }, in_design);
+            await expect(tools.run("update_group", { group: "Design", title: "Mine" })).rejects.toBeInstanceOf(TaskError);
+        });
     });
 });

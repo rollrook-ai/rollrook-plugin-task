@@ -1,5 +1,5 @@
 import { InvalidParamsError } from "@rollrook-ai/sdk";
-import type { JsonObject, JsonValue, ToolPreview, ToolResult } from "@rollrook-ai/sdk";
+import type { JsonObject, JsonValue, ToolContext, ToolPreview, ToolResult, WindowGroup } from "@rollrook-ai/sdk";
 import type { GroupChanges, Task, TaskChanges, TaskDocument, TaskGroup, TaskOp, TaskStatus } from "./task-model.js";
 import { TaskError } from "./task-error.js";
 import { TaskModel } from "./task-model.js";
@@ -15,13 +15,23 @@ export interface TaskRepository {
     default_group_id(): string | null;
     /** The current moment. */
     now(): Date;
+    /** RollRook's window groups as last heard, in the sidebar's order; empty without the groups feature. */
+    window_groups(): WindowGroup[];
 }
+
+/** What a group name in a tool's input names: a list there is, or a window group without a list yet. */
+export type GroupTarget =
+    | { kind: "list"; group: TaskGroup }
+    | { kind: "window_group"; window_group: WindowGroup };
 
 /**
  * The tools RollRook's assistant uses on the tasks, as the manifest declares
  * them under `contributes.raven.tools`. Each change returns the task or group
  * as it is now and an `undo` that reverses it; deletions are previewed for
- * the user's approval first and can be restored from the trash.
+ * the user's approval first and can be restored from the trash. A group may
+ * be named by a window group's name or id too, and a task added without one
+ * goes to the list of the window group the request came from, made then if
+ * it has none yet.
  */
 export class TaskTools {
     /** The tools that change nothing. */
@@ -56,22 +66,26 @@ export class TaskTools {
         this.repository = repository;
     }
 
+    /** Where a request comes from when RollRook says nothing of it. */
+    static readonly NO_CONTEXT: ToolContext = { conversation_id: null, group: null };
+
     /**
      * Run a tool.
      *
      * @param name - the tool's name
      * @param input - its input
+     * @param context - the conversation and the window group the request came from
      * @returns what the assistant reads, with `undo` for a change
      * @throws InvalidParamsError for bad input, TaskError when the change cannot be made
      */
-    async run(name: string, input: JsonObject): Promise<ToolResult> {
+    async run(name: string, input: JsonObject, context: ToolContext = TaskTools.NO_CONTEXT): Promise<ToolResult> {
         switch (name) {
             case "list_groups":
                 return this.list_groups();
             case "list_tasks":
                 return this.list_tasks(input);
             case "add_task":
-                return this.add_task(input);
+                return this.add_task(input, context);
             case "update_task":
                 return this.update_task(input);
             case "add_group":
@@ -121,18 +135,22 @@ export class TaskTools {
     private list_groups(): ToolResult {
         const document = this.repository.document();
         const list_groups = TaskModel.groups(document);
+        const list_unfiled = this.repository.window_groups()
+            .filter((window_group: WindowGroup) => TaskModel.window_group_list(document, window_group.id) === undefined);
         return {
             summary: `Looked at ${TaskTools.count_text(list_groups.length, "group")}`,
             ...this.clock(),
             default_group_id: this.default_group(document)?.id ?? null,
-            groups: TaskModel.groups(document).map((group: TaskGroup) => this.group_view(document, group)),
+            groups: list_groups.map((group: TaskGroup) => this.group_view(document, group)),
+            window_groups_without_list: list_unfiled.map((window_group: WindowGroup) => ({ id: window_group.id, name: window_group.name })),
         };
     }
 
     private list_tasks(input: JsonObject): ToolResult {
         const document = this.repository.document();
         const group_text = TaskTools.optional_string(input, "group");
-        const group = group_text === undefined ? undefined : this.require_group(document, group_text);
+        const target = group_text === undefined ? undefined : this.require_target(document, group_text);
+        const group_id = target === undefined ? undefined : TaskTools.target_id(target);
         const text = TaskTools.optional_string(input, "text")?.toLocaleLowerCase();
         const due_from = TaskTools.optional_time(input, "due_from");
         const due_to = TaskTools.optional_time(input, "due_to");
@@ -149,7 +167,7 @@ export class TaskTools {
             ? null
             : (to_moment.is_all_day ? TaskTime.add_days(to_moment.date, 1).getTime() - 1 : to_moment.date.getTime());
         const list_matches = document.list_tasks.filter((task: Task) => {
-            if (group !== undefined && task.group_id !== group.id) {
+            if (group_id !== undefined && task.group_id !== group_id) {
                 return false;
             }
             if (!is_including_done && TaskModel.is_done(task)) {
@@ -180,7 +198,7 @@ export class TaskTools {
         });
         list_matches.sort((first: Task, second: Task) => TaskTools.compare_tasks(document, first, second));
         return {
-            summary: `Found ${TaskTools.count_text(list_matches.length, "task")}${group === undefined ? "" : ` in ${group.title}`}`,
+            summary: `Found ${TaskTools.count_text(list_matches.length, "task")}${target === undefined ? "" : ` in ${TaskTools.target_title(target)}`}`,
             ...this.clock(),
             count: list_matches.length,
             is_truncated: list_matches.length > limit,
@@ -188,7 +206,7 @@ export class TaskTools {
         };
     }
 
-    private async add_task(input: JsonObject): Promise<ToolResult> {
+    private async add_task(input: JsonObject, context: ToolContext): Promise<ToolResult> {
         const document = this.repository.document();
         const parent_id = TaskTools.optional_string(input, "parent") ?? null;
         const parent = parent_id === null ? undefined : this.require_task(document, parent_id);
@@ -196,11 +214,15 @@ export class TaskTools {
         let group: TaskGroup;
         if (parent !== undefined) {
             group = this.require_group(document, parent.group_id);
-            if (group_text !== undefined && this.require_group(document, group_text).id !== group.id) {
+            if (group_text !== undefined && TaskTools.target_id(this.require_target(document, group_text)) !== group.id) {
                 throw new InvalidParamsError(`a subtask goes in its parent's group, ${group.title}`);
             }
+        } else if (group_text !== undefined) {
+            group = await this.filed_group(this.require_target(document, group_text));
+        } else if (context.group !== null) {
+            group = await this.filed_group(TaskTools.window_group_target(document, context.group));
         } else {
-            group = group_text === undefined ? this.implied_group(document) : this.require_group(document, group_text);
+            group = this.implied_group(document);
         }
         const id = TaskModel.new_id("t");
         let next = await this.repository.apply({
@@ -254,11 +276,11 @@ export class TaskTools {
             changes.status = status;
             undo_input["status"] = task.status;
         }
-        const move = this.task_move(document, task, input);
+        const move = await this.task_move(document, task, input);
         if (Object.keys(changes).length === 0 && move === undefined) {
             throw new InvalidParamsError("update_task needs at least one field to change");
         }
-        let next = document;
+        let next = this.repository.document();
         if (Object.keys(changes).length > 0) {
             next = await this.repository.apply({ kind: "update_task", id: task.id, changes });
         }
@@ -276,7 +298,7 @@ export class TaskTools {
         };
     }
 
-    private task_move(document: TaskDocument, task: Task, input: JsonObject): TaskOp | undefined {
+    private async task_move(document: TaskDocument, task: Task, input: JsonObject): Promise<TaskOp | undefined> {
         const has_group = "group" in input && input["group"] !== null;
         const has_parent = "parent" in input;
         const position = TaskTools.optional_integer(input, "position");
@@ -291,7 +313,7 @@ export class TaskTools {
             }
             group_id = this.require_task(document, parent_id).group_id;
         } else if (has_group) {
-            group_id = this.require_group(document, TaskTools.string(input, "group")).id;
+            group_id = (await this.filed_group(this.require_target(document, TaskTools.string(input, "group")))).id;
         }
         return {
             kind: "move_task",
@@ -418,7 +440,10 @@ export class TaskTools {
             return group;
         }
         const list_groups = TaskModel.groups(document);
-        const only = list_groups.length === 1 ? list_groups[0] : undefined;
+        const list_user_groups = TaskModel.user_groups(document);
+        const only = list_user_groups.length === 1
+            ? list_user_groups[0]
+            : list_groups.length === 1 ? list_groups[0] : undefined;
         if (only !== undefined) {
             return only;
         }
@@ -433,6 +458,58 @@ export class TaskTools {
     private default_group(document: TaskDocument): TaskGroup | undefined {
         const id = this.repository.default_group_id();
         return id === null ? undefined : TaskModel.group(document, id);
+    }
+
+    /**
+     * Find what a group name names: a list by id or title first, then a
+     * window group without a list by its id or name.
+     */
+    private require_target(document: TaskDocument, text: string): GroupTarget {
+        const group = TaskModel.find_group(document, text)
+            ?? document.list_groups.find((candidate: TaskGroup) => candidate.window_group_id === text.trim());
+        if (group !== undefined) {
+            return { kind: "list", group };
+        }
+        const wanted = text.trim().toLocaleLowerCase();
+        const list_window_groups = this.repository.window_groups();
+        const window_group = list_window_groups.find((candidate: WindowGroup) => candidate.id === text.trim())
+            ?? list_window_groups.find((candidate: WindowGroup) => candidate.name.trim().toLocaleLowerCase() === wanted);
+        if (window_group !== undefined) {
+            return TaskTools.window_group_target(document, window_group);
+        }
+        const list_titles = [
+            ...TaskModel.groups(document).map((candidate: TaskGroup) => candidate.title),
+            ...list_window_groups
+                .filter((candidate: WindowGroup) => TaskModel.window_group_list(document, candidate.id) === undefined)
+                .map((candidate: WindowGroup) => candidate.name),
+        ];
+        throw new TaskError(`there is no group ${text}; the groups are ${list_titles.join(", ") || "none yet"}`);
+    }
+
+    /** The list a target names, made first for a window group that has none. */
+    private async filed_group(target: GroupTarget): Promise<TaskGroup> {
+        if (target.kind === "list") {
+            return target.group;
+        }
+        const next = await this.repository.apply({ kind: "open_window_group", window_group: target.window_group });
+        const group = TaskModel.window_group_list(next, target.window_group.id);
+        if (group === undefined) {
+            throw new TaskError(`the list of ${target.window_group.name} could not be made`);
+        }
+        return group;
+    }
+
+    private static window_group_target(document: TaskDocument, window_group: WindowGroup): GroupTarget {
+        const group = TaskModel.window_group_list(document, window_group.id);
+        return group === undefined ? { kind: "window_group", window_group } : { kind: "list", group };
+    }
+
+    private static target_id(target: GroupTarget): string {
+        return target.kind === "list" ? target.group.id : TaskModel.window_group_list_id(target.window_group.id);
+    }
+
+    private static target_title(target: GroupTarget): string {
+        return target.kind === "list" ? target.group.title : target.window_group.name;
     }
 
     private require_group(document: TaskDocument, text: string): TaskGroup {
@@ -458,6 +535,7 @@ export class TaskTools {
             id: group.id,
             title: group.title,
             position: group.order,
+            window_group: group.window_group_id === null ? null : { id: group.window_group_id, name: group.title },
             open_count: list_tasks.filter((task: Task) => !TaskModel.is_done(task)).length,
             done_count: list_tasks.filter((task: Task) => TaskModel.is_done(task)).length,
         };

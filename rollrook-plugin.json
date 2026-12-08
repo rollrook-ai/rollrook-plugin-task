@@ -63,7 +63,7 @@
       "tools": [
         {
           "name": "list_groups",
-          "description": "List the task groups (task lists) with their ids, open and done counts, the default group, and the current time and time zone. Call it before adding a task when the group is unclear.",
+          "description": "List the task groups (task lists) with their ids, the window group each is filed for (null for the user's own lists), open and done counts, the window groups without a list yet, the default group, and the current time and time zone. Call it before adding a task when the group is unclear.",
           "input": {
             "type": "object",
             "properties": {},
@@ -78,7 +78,7 @@
             "properties": {
               "group": {
                 "type": "string",
-                "description": "Only this group: A group's id, or its exact title."
+                "description": "Only this group: A group's id or exact title, or a window group's name or id."
               },
               "text": {
                 "type": "string",
@@ -122,7 +122,7 @@
         },
         {
           "name": "add_task",
-          "description": "Add a task, or a subtask when parent is given. Without group or parent it goes to the default group, or the only one; when several groups exist and none is the default, it fails and lists them, so ask the user which one.",
+          "description": "Add a task, or a subtask when parent is given. Without group or parent it goes to the list of the window group the request came from, made if it has none; outside a window group, to the default group, or the only one of the user's own lists; when several exist and none is the default, it fails and lists them, so ask the user which one.",
           "input": {
             "type": "object",
             "properties": {
@@ -132,7 +132,7 @@
               },
               "group": {
                 "type": "string",
-                "description": "A group's id, or its exact title."
+                "description": "A group's id or exact title, or a window group's name or id. A window group's list is made if it has none."
               },
               "parent": {
                 "type": "string",
@@ -220,7 +220,7 @@
               },
               "group": {
                 "type": "string",
-                "description": "Move it, with its subtasks, to the top of this group: A group's id, or its exact title."
+                "description": "Move it, with its subtasks, to the top of this group: A group's id or exact title, or a window group's name or id."
               },
               "parent": {
                 "type": [
@@ -259,7 +259,7 @@
         },
         {
           "name": "update_group",
-          "description": "Rename a group, or move it to another position among the groups.",
+          "description": "Rename one of the user's own groups, or move a group to another position among the groups. A window group's list takes its window group's name and cannot be renamed.",
           "input": {
             "type": "object",
             "properties": {

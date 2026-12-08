@@ -5,7 +5,7 @@ description: Keep the user's tasks in the Tasks plugin — add, find, schedule, 
 
 # Tasks
 
-The user keeps their to-dos in the Tasks plugin: task lists called groups, each holding tasks, and tasks holding subtasks to any depth. A task has a title, optional notes, an optional start and an optional due, and a status: `todo`, `in_progress`, `blocked` or `done`. Tasks with a time show on the user's calendar. Use these tools whenever the user asks to remember, plan, schedule, check off, move or review something they have to do, or asks what is on their plate.
+The user keeps their to-dos in the Tasks plugin: task lists called groups, one for each of their window groups and others of their own, each holding tasks, and tasks holding subtasks to any depth. A task has a title, optional notes, an optional start and an optional due, and a status: `todo`, `in_progress`, `blocked` or `done`. Tasks with a time show on the user's calendar. Use these tools whenever the user asks to remember, plan, schedule, check off, move or review something they have to do, or asks what is on their plate.
 
 ## Reading first
 
@@ -21,8 +21,10 @@ The user keeps their to-dos in the Tasks plugin: task lists called groups, each 
 
 ## Groups
 
-- Do not guess a group. Without `group` (or `parent`), `add_task` uses the user's default group, or the only group there is; when there are several and no default, it fails and lists them. Then ask the user which one, naming the choices, unless the conversation makes it plain.
-- Name a group by its id or its exact title. Create a new group with `add_group` only when the user asks for one.
+- There are two kinds of groups. Each of RollRook's window groups gets its own task list, named after the window group and renamed with it; `list_groups` gives it with `window_group` set, and lists the window groups that have no list yet under `window_groups_without_list`. The user's own lists, which they make themselves, have `window_group: null`; a list kept from a window group the user removed becomes one of these.
+- In a window group's board, tasks go to that group's list by default: when the user asks from a window group (beside its windows, on its board or in one of its tabs), `add_task` without `group` or `parent` files the task into that window group's list, making the list if it has none. Name another group only when the user asks for it.
+- Outside a window group, do not guess a group. Without `group` (or `parent`), `add_task` uses the user's default group, or the only list of their own; when there are several and no default, it fails and lists them. Then ask the user which one, naming the choices, unless the conversation makes it plain.
+- Name a group by its id or its exact title, or a window group by its name or id; a window group without a list gets one when a task is added or moved to it. Create a new group with `add_group` only when the user asks for one. A window group's list takes its window group's name and cannot be renamed; the user renames the window group instead.
 
 ## Subtasks
 
