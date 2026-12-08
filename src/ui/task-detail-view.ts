@@ -1,3 +1,4 @@
+import type { WindowGroup } from "@rollrook-ai/sdk";
 import type { Task, TaskStatus } from "../task-model.js";
 import { TaskModel } from "../task-model.js";
 import { TaskTime } from "../task-time.js";
@@ -6,11 +7,12 @@ import { CheckButton } from "./check-button.js";
 import { DateTimePicker } from "./date-time-picker.js";
 import { Dom } from "./dom.js";
 import { Icons } from "./icons.js";
+import { ListControls } from "./list-controls.js";
 import { Menu } from "./menu.js";
 import { Segmented } from "./segmented.js";
 
 /**
- * The open task: its title and check, its status, group, start and due, its notes
+ * The open task: its title and check, its status, list, start and due, its notes
  * and its subtasks, each edited in place. A field the user is typing in is
  * left alone while changes from elsewhere arrive.
  */
@@ -131,7 +133,7 @@ export class TaskDetailView {
         this.group_button.addEventListener("click", () => this.open_group_menu());
         fields.append(
             TaskDetailView.field(Icons.STATUS, "Status", this.status_control.element),
-            TaskDetailView.field(Icons.FOLDER, "Group", this.group_button),
+            TaskDetailView.field(Icons.FOLDER, "List", this.group_button),
             TaskDetailView.field(Icons.CALENDAR_CLOCK, "Start", this.start_field),
             TaskDetailView.field(Icons.FLAG, "Due", this.due_field),
         );
@@ -187,7 +189,7 @@ export class TaskDetailView {
             Dom.element("span", "field-text", group?.title ?? ""),
             Dom.icon(Icons.CHEVRON_DOWN, "field-chevron"),
         );
-        this.group_button.title = task.parent_id === null ? "Move to another group" : "Subtasks stay in their parent's group";
+        this.group_button.title = task.parent_id === null ? "Move to another list" : "Subtasks stay in their parent's list";
         this.group_button.disabled = task.parent_id !== null;
         this.fill_time(this.start_field, task, "start");
         this.fill_time(this.due_field, task, "due");
@@ -277,17 +279,16 @@ export class TaskDetailView {
         if (task === undefined) {
             return;
         }
-        Menu.open({ element: this.group_button }, TaskModel.groups(this.board.document).map((group) => ({
-            kind: "item" as const,
-            label: group.title,
-            icon: Icons.LIST,
-            is_checked: group.id === task.group_id,
-            action: () => {
-                if (group.id !== task.group_id) {
-                    this.board.move_to_group(task.id, group.id);
+        Menu.open({ element: this.group_button }, ListControls.list_entries(
+            this.board,
+            task.group_id,
+            (group_id: string) => {
+                if (group_id !== task.group_id) {
+                    this.board.move_to_group(task.id, group_id);
                 }
             },
-        })));
+            (window_group: WindowGroup) => this.board.move_to_window_group(task.id, window_group),
+        ));
     }
 
     private commit_title(): void {

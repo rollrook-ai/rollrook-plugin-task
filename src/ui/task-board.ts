@@ -1,5 +1,5 @@
-import { settings, storage, ui } from "@rollrook-ai/sdk";
-import type { JsonValue } from "@rollrook-ai/sdk";
+import { context, events, settings, storage, ui } from "@rollrook-ai/sdk";
+import type { JsonValue, ViewGroup, ViewGroupChange, WindowGroup } from "@rollrook-ai/sdk";
 import { TaskClient } from "../task-client.js";
 import { TaskError } from "../task-error.js";
 import type { TaskFilterKind, TaskScope, TaskSection } from "../task-filter.js";
@@ -8,6 +8,7 @@ import type { Task, TaskChanges, TaskDocument, TaskGroup, TaskOp, TaskStatus } f
 import { TaskModel } from "../task-model.js";
 import { TaskSync } from "../task-sync.js";
 import { TaskTime } from "../task-time.js";
+import { WindowGroupWatch } from "../window-group-watch.js";
 import { Dialog } from "./dialog.js";
 
 /** Which view a board draws: the compact dock or the full page. */
@@ -19,7 +20,10 @@ export type DropPlace = "before" | "after" | "inside";
 /**
  * The state and the actions of one view of the tasks: which group and filter
  * it shows, which task is open, and every change the user makes, sent
- * through the client. Its parts listen and draw.
+ * through the client. Its parts listen and draw. A view in a window group
+ * (a dock view beside the stage's group, or the page as a group's tab) shows
+ * that group's list, made when first shown, and follows the group; a list
+ * the user picks stays until the group changes.
  */
 export class TaskBoard {
     /** How long a checked task stays in place before it moves to the completed tasks. */
@@ -30,6 +34,10 @@ export class TaskBoard {
 
     readonly layout: BoardLayout;
     readonly client: TaskClient;
+    /** RollRook's window groups, empty without the groups feature. */
+    readonly watch = new WindowGroupWatch();
+    /** The window group the view is in, or null. */
+    context_group: ViewGroup | null = null;
     scope: TaskScope = { kind: "everywhere" };
     filter: TaskFilterKind = "all";
     selected_id: string | null = null;
@@ -59,6 +67,11 @@ export class TaskBoard {
         await this.client.start();
         const stored = await storage.get(this.state_key());
         this.restore(stored);
+        await this.watch.start(() => this.changed());
+        if (this.watch.is_available) {
+            events.on("view.group", (change: ViewGroupChange) => this.follow_view_group(change.group));
+            this.follow_view_group(context.current()?.group ?? null);
+        }
         this.changed();
     }
 
@@ -82,6 +95,21 @@ export class TaskBoard {
     /** The group the scope is, or undefined for every group. */
     scope_group(): TaskGroup | undefined {
         return this.scope.kind === "group" ? TaskModel.group(this.document, this.scope.group_id) : undefined;
+    }
+
+    /**
+     * The window groups the views offer: those there are, in the sidebar's
+     * order, then any whose list is still linked but that RollRook did not name.
+     */
+    window_groups(): WindowGroup[] {
+        const list_live = this.watch.window_groups;
+        const set_live_ids = new Set(list_live.map((window_group: WindowGroup) => window_group.id));
+        const list_unheard = TaskModel.groups(this.document).flatMap((group: TaskGroup): WindowGroup[] => (
+            group.window_group_id === null || set_live_ids.has(group.window_group_id)
+                ? []
+                : [{ id: group.window_group_id, name: group.title }]
+        ));
+        return [...list_live, ...list_unheard];
     }
 
     /** The title of what the list shows. */
@@ -170,6 +198,72 @@ export class TaskBoard {
         this.changed();
         this.save_state();
         return true;
+    }
+
+    /**
+     * Open a task whose ticker item the user clicked; when it is gone, show
+     * its window group's list.
+     *
+     * @param window_group_id - the window group whose tab bar showed it
+     * @param task_id - the task
+     * @returns whether the task exists
+     */
+    open_ticker_item(window_group_id: string, task_id: string): boolean {
+        if (this.reveal(task_id)) {
+            return true;
+        }
+        const window_group = this.watch.find(window_group_id)
+            ?? (this.context_group?.id === window_group_id ? this.context_group : undefined);
+        if (window_group !== undefined) {
+            this.show_window_group(window_group);
+        }
+        return false;
+    }
+
+    /**
+     * Show a window group's list, making it first when it has none.
+     *
+     * @param window_group - the window group
+     */
+    show_window_group(window_group: WindowGroup): void {
+        const group_id = this.window_group_list_id(window_group);
+        if (group_id !== undefined) {
+            this.show_scope({ kind: "group", group_id });
+        }
+    }
+
+    /**
+     * Move a task, with its subtasks, to a window group's list, made first when it has none.
+     *
+     * @param task_id - the task
+     * @param window_group - the window group
+     */
+    move_to_window_group(task_id: string, window_group: WindowGroup): void {
+        const group_id = this.window_group_list_id(window_group);
+        if (group_id !== undefined) {
+            this.move_to_group(task_id, group_id);
+        }
+    }
+
+    /** The id of a window group's list, made when it has none; undefined when it could not be made. */
+    private window_group_list_id(window_group: WindowGroup): string | undefined {
+        const group = TaskModel.window_group_list(this.document, window_group.id);
+        if (group !== undefined) {
+            return group.id;
+        }
+        const is_sent = this.send({ kind: "open_window_group", window_group: { id: window_group.id, name: window_group.name } });
+        return is_sent ? TaskModel.window_group_list(this.document, window_group.id)?.id : undefined;
+    }
+
+    /** Show the list of the window group the view is now in; a rename only redraws. */
+    private follow_view_group(group: ViewGroup | null): void {
+        const previous = this.context_group;
+        this.context_group = group;
+        if (group === null || previous?.id === group.id) {
+            this.changed();
+            return;
+        }
+        this.show_window_group(group);
     }
 
     /** The group a new task goes to from this view. */
@@ -374,7 +468,7 @@ export class TaskBoard {
      */
     make_default_group(group_id: string): void {
         settings.set(TaskSync.DEFAULT_GROUP_KEY, group_id).catch((err: unknown) => {
-            ui.toast("The default group could not be changed").catch(() => undefined);
+            ui.toast("The default list could not be changed").catch(() => undefined);
             console.error(err);
         });
     }
@@ -391,11 +485,11 @@ export class TaskBoard {
         }
         const task_count = this.document.list_tasks.filter((task: Task) => task.group_id === group_id).length;
         const is_confirmed = await Dialog.confirm({
-            title: `Delete the group “${TaskBoard.shortened(group.title)}”?`,
+            title: `Delete the list “${TaskBoard.shortened(group.title)}”?`,
             message: task_count === 0
-                ? "The group is empty."
+                ? "The list is empty."
                 : `Its ${task_count === 1 ? "task" : `${task_count} tasks`} will be removed with it.`,
-            confirm_label: "Delete group",
+            confirm_label: "Delete list",
             is_destructive: true,
         });
         if (!is_confirmed) {

@@ -5,7 +5,6 @@ import { events, theme } from "@rollrook-ai/sdk";
 import manifest from "../rollrook-plugin.json";
 import { Dom } from "./ui/dom.js";
 import { GroupColumn } from "./ui/group-column.js";
-import { Icons } from "./ui/icons.js";
 import { ListControls } from "./ui/list-controls.js";
 import { TaskBoard } from "./ui/task-board.js";
 import { TaskDetailView } from "./ui/task-detail-view.js";
@@ -17,9 +16,10 @@ if (import.meta.env.DEV) {
 }
 
 /**
- * The full page in RollRook's content area: the groups in a column, the
- * shown group's tasks with the filters and quick add, and the open task in
- * a panel at the right.
+ * The full page in RollRook's content area: the window groups and the
+ * user's lists in a column, the shown list's tasks with the filters and
+ * quick add, and the open task in a panel at the right. As a window group's
+ * tab it shows that group's list; a click on a ticker item opens its task.
  */
 class TasksPage {
     static readonly MINUTE_MS = 60_000;
@@ -39,7 +39,7 @@ class TasksPage {
         this.board.listen(() => {
             const group = this.board.scope_group();
             title.replaceChildren(
-                Dom.icon(group === undefined ? Icons.INBOX : Icons.LIST, "title-icon"),
+                Dom.icon(ListControls.scope_icon(group), "title-icon"),
                 Dom.element("span", "", this.board.scope_title()),
             );
             column.render();
@@ -50,6 +50,9 @@ class TasksPage {
         });
         events.on("calendar.open", (open) => {
             this.board.reveal(open.id);
+        });
+        events.on("ticker.open", (open) => {
+            this.board.open_ticker_item(open.group_id, open.item_id);
         });
         events.on("visibility", (change) => {
             if (change.is_shown) {

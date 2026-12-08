@@ -772,6 +772,22 @@ button.menu-item.is-destructive:focus-visible {
     background: var(--rr-separator);
 }
 
+.menu-heading {
+    padding: 5px 10px 3px 25px;
+    color: var(--rr-secondary-text);
+    font-size: 11.5px;
+    font-weight: 600;
+    user-select: none;
+}
+
+.menu-item + .menu-heading {
+    margin-top: 5px;
+}
+
+.menu-separator + .menu-heading {
+    padding-top: 2px;
+}
+
 /* Dialogs */
 
 .dialog-backdrop {

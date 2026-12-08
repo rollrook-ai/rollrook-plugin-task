@@ -11,7 +11,8 @@ export type MenuEntry =
         is_destructive?: boolean;
         action: () => void;
     }
-    | { kind: "separator" };
+    | { kind: "separator" }
+    | { kind: "heading"; label: string };
 
 /** Where a menu opens: under an element, or at the pointer. */
 export type MenuAnchor = { element: HTMLElement } | { x: number; y: number };
@@ -131,6 +132,11 @@ export class Menu {
             const separator = Dom.element("div", "menu-separator");
             separator.setAttribute("role", "separator");
             return separator;
+        }
+        if (entry.kind === "heading") {
+            const heading = Dom.element("div", "menu-heading", entry.label);
+            heading.setAttribute("role", "presentation");
+            return heading;
         }
         const item = Dom.element("button", "menu-item");
         item.type = "button";

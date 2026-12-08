@@ -164,6 +164,32 @@ input.rename-input:not([type="checkbox"]) {
     gap: 1px;
 }
 
+.nav-heading {
+    padding: 12px 10px 5px;
+    color: var(--rr-secondary-text);
+    font-size: 11.5px;
+    font-weight: 600;
+    user-select: none;
+}
+
+.nav-separator + .nav-heading {
+    padding-top: 4px;
+}
+
+.nav-heading[hidden],
+.group-list[hidden] {
+    display: none;
+}
+
+.window-group-item {
+    cursor: default;
+}
+
+.window-group-item.is-drop-target {
+    background: color-mix(in srgb, var(--rr-accent) 9%, transparent);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rr-accent) 55%, transparent);
+}
+
 button.new-group {
     flex: none;
     justify-content: flex-start;

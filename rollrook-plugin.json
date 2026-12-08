@@ -42,7 +42,7 @@
     {
       "key": "default_group",
       "type": "json",
-      "title": "Default group",
+      "title": "Default list",
       "default": null
     }
   ],

@@ -7,6 +7,7 @@ import type { DropPlace, TaskBoard } from "./task-board.js";
 import { CheckButton } from "./check-button.js";
 import { Dom } from "./dom.js";
 import { Icons } from "./icons.js";
+import { ListControls } from "./list-controls.js";
 import { Menu } from "./menu.js";
 
 /**
@@ -211,7 +212,7 @@ export class TaskListView {
         const has_groups = this.board.document.list_groups.length > 0;
         element.replaceChildren(
             Dom.icon(has_groups ? TaskListView.map_empty_icons[filter] ?? Icons.LIST_CHECKS : Icons.FOLDER, "empty-icon"),
-            Dom.element("div", "empty-text", has_groups ? TaskListView.map_empty_texts[filter] ?? "" : "No groups yet"),
+            Dom.element("div", "empty-text", has_groups ? TaskListView.map_empty_texts[filter] ?? "" : "No lists yet"),
         );
     }
 
@@ -336,7 +337,7 @@ export class TaskListView {
             const group = TaskModel.group(this.board.document, task.group_id);
             if (group !== undefined) {
                 const chip = Dom.element("span", "chip group-chip");
-                chip.append(Dom.icon(Icons.LIST, "chip-icon"), Dom.element("span", "", group.title));
+                chip.append(Dom.icon(ListControls.scope_icon(group), "chip-icon"), Dom.element("span", "", group.title));
                 meta.append(chip);
             }
         }

@@ -34,7 +34,7 @@ class TasksSettingsPane {
         select.addEventListener("change", () => {
             settings.set(TaskSync.DEFAULT_GROUP_KEY, select.value === "" ? null : select.value).catch((err: unknown) => {
                 console.error(err);
-                ui.toast("The default group could not be changed").catch(() => undefined);
+                ui.toast("The default list could not be changed").catch(() => undefined);
             });
         });
         events.on("settings.changed", (values) => {
@@ -59,9 +59,9 @@ class TasksSettingsPane {
         if (!(this.select instanceof HTMLSelectElement)) {
             return;
         }
-        const list_groups = TaskModel.groups(this.document);
+        const list_groups = TaskModel.user_groups(this.document);
         const first = list_groups[0];
-        const automatic = Dom.element("option", "", first === undefined ? "None" : `First group (${first.title})`);
+        const automatic = Dom.element("option", "", first === undefined ? "None" : `First list (${first.title})`);
         automatic.value = "";
         const list_options = [automatic, ...list_groups.map((group: TaskGroup) => {
             const option = Dom.element("option", "", group.title);

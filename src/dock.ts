@@ -17,9 +17,10 @@ if (import.meta.env.DEV) {
 }
 
 /**
- * The compact list in the dock: a group picker, the filter, quick add and
- * the tasks; a task opens in a panel sliding over the list. A click on a
- * task in the calendar opens it here.
+ * The compact list in the dock: a list picker, the filter, quick add and
+ * the tasks; a task opens in a panel sliding over the list. It shows the
+ * list of the window group beside it and follows the stage's group. A click
+ * on a task in the calendar or on a ticker item opens it here.
  */
 class TasksDock {
     static readonly MINUTE_MS = 60_000;
@@ -55,6 +56,11 @@ class TasksDock {
                 ui.toast("This task no longer exists").catch((err: unknown) => console.error(err));
             }
         });
+        events.on("ticker.open", (open) => {
+            if (!this.board.open_ticker_item(open.group_id, open.item_id)) {
+                ui.toast("This task no longer exists").catch((err: unknown) => console.error(err));
+            }
+        });
         events.on("visibility", (change) => {
             if (change.is_shown) {
                 this.board.changed();
@@ -65,7 +71,7 @@ class TasksDock {
     }
 
     private new_group(): void {
-        Dialog.prompt({ title: "New group", value: "", confirm_label: "Add" }).then((title: string | undefined) => {
+        Dialog.prompt({ title: "New list", value: "", confirm_label: "Add" }).then((title: string | undefined) => {
             if (title !== undefined) {
                 this.board.add_group(title);
             }

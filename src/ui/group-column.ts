@@ -1,3 +1,4 @@
+import type { WindowGroup } from "@rollrook-ai/sdk";
 import type { TaskGroup } from "../task-model.js";
 import { TaskModel } from "../task-model.js";
 import type { TaskBoard } from "./task-board.js";
@@ -6,16 +7,23 @@ import { Icons } from "./icons.js";
 import { Menu } from "./menu.js";
 
 /**
- * The page's column of groups: every task first, then each group with its
- * open count. A group is renamed in place, made the default or deleted from
- * its menu, and dragged to reorder; a task dragged onto a group moves there.
+ * The page's column of lists: every task first, then under "Window groups"
+ * each of RollRook's window groups, whether or not its list exists yet, and
+ * under "My lists" the user's own lists, each with its open count. Choosing
+ * a window group shows its list, made then if it has none. One of the user's
+ * lists is renamed in place, made the default or deleted from its menu, and
+ * dragged to reorder; a task dragged onto a list or a window group moves there.
  */
 export class GroupColumn {
     private readonly board: TaskBoard;
     private readonly everywhere = Dom.element("button", "nav-item");
+    private readonly window_heading = Dom.element("div", "nav-heading", "Window groups");
+    private readonly window_list = Dom.element("div", "group-list window-group-list");
+    private readonly list_heading = Dom.element("div", "nav-heading", "My lists");
     private readonly list = Dom.element("div", "group-list");
     private readonly new_group = Dom.element("button", "new-group");
     private readonly map_items = new Map<string, HTMLElement>();
+    private readonly map_window_items = new Map<string, HTMLElement>();
     private renaming_id: string | null = null;
     private dragged_group_id: string | null = null;
 
@@ -29,11 +37,21 @@ export class GroupColumn {
         this.everywhere.type = "button";
         this.everywhere.addEventListener("click", () => this.board.show_scope({ kind: "everywhere" }));
         this.list.setAttribute("role", "list");
+        this.list.setAttribute("aria-label", "My lists");
+        this.window_list.setAttribute("role", "list");
+        this.window_list.setAttribute("aria-label", "Window groups");
         this.new_group.type = "button";
-        this.new_group.append(Dom.icon(Icons.PLUS, "nav-icon"), Dom.element("span", "", "New group"));
+        this.new_group.append(Dom.icon(Icons.PLUS, "nav-icon"), Dom.element("span", "", "New list"));
         this.new_group.addEventListener("click", () => this.create_group());
         const scroller = Dom.element("nav", "group-scroller");
-        scroller.append(this.everywhere, Dom.element("div", "nav-separator"), this.list);
+        scroller.append(
+            this.everywhere,
+            Dom.element("div", "nav-separator"),
+            this.window_heading,
+            this.window_list,
+            this.list_heading,
+            this.list,
+        );
         column.append(scroller, this.new_group);
     }
 
@@ -47,7 +65,8 @@ export class GroupColumn {
             Dom.element("span", "nav-count", open_total === 0 ? "" : String(open_total)),
         );
         this.everywhere.classList.toggle("is-current", this.board.scope.kind === "everywhere");
-        const list_groups = TaskModel.groups(document);
+        this.render_window_groups();
+        const list_groups = TaskModel.user_groups(document);
         const set_ids = new Set(list_groups.map((group: TaskGroup) => group.id));
         for (const [id, item] of [...this.map_items]) {
             if (!set_ids.has(id)) {
@@ -73,6 +92,99 @@ export class GroupColumn {
         if (!is_same) {
             this.list.replaceChildren(...list_elements);
         }
+    }
+
+    private render_window_groups(): void {
+        const list_window_groups = this.board.window_groups();
+        const has_window_groups = list_window_groups.length > 0;
+        this.window_heading.hidden = !has_window_groups;
+        this.window_list.hidden = !has_window_groups;
+        this.list_heading.hidden = !has_window_groups;
+        const set_ids = new Set(list_window_groups.map((window_group: WindowGroup) => window_group.id));
+        for (const [id, item] of [...this.map_window_items]) {
+            if (!set_ids.has(id)) {
+                this.map_window_items.delete(id);
+                item.remove();
+            }
+        }
+        const list_elements = list_window_groups.map((window_group: WindowGroup) => {
+            let item = this.map_window_items.get(window_group.id);
+            const is_new = item === undefined;
+            if (item === undefined) {
+                item = this.make_window_item(window_group.id);
+                this.map_window_items.set(window_group.id, item);
+            }
+            this.fill_window_item(item, window_group);
+            if (is_new && this.window_list.childElementCount > 0 && !Dom.is_reduced_motion()) {
+                item.animate([{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "none" }], { duration: 180, easing: "ease-out" });
+            }
+            return item;
+        });
+        const is_same = list_elements.length === this.window_list.children.length
+            && list_elements.every((element: HTMLElement, index: number) => this.window_list.children[index] === element);
+        if (!is_same) {
+            this.window_list.replaceChildren(...list_elements);
+        }
+    }
+
+    private make_window_item(window_group_id: string): HTMLElement {
+        const item = Dom.element("div", "nav-item window-group-item");
+        item.setAttribute("role", "listitem");
+        item.tabIndex = 0;
+        const show = (): void => {
+            const window_group = this.find_window_group(window_group_id);
+            if (window_group !== undefined) {
+                this.board.show_window_group(window_group);
+            }
+        };
+        item.addEventListener("click", show);
+        item.addEventListener("keydown", (event: KeyboardEvent) => {
+            if (event.key === "Enter" && event.target === item) {
+                show();
+            }
+        });
+        item.addEventListener("dragover", (event: DragEvent) => {
+            const task = this.board.dragged_id === null ? undefined : TaskModel.task(this.board.document, this.board.dragged_id);
+            const list = TaskModel.window_group_list(this.board.document, window_group_id);
+            if (task === undefined || (task.group_id === list?.id && task.parent_id === null)) {
+                return;
+            }
+            event.preventDefault();
+            item.classList.add("is-drop-target");
+        });
+        item.addEventListener("dragleave", (event: DragEvent) => {
+            if (!(event.relatedTarget instanceof Node) || !item.contains(event.relatedTarget)) {
+                item.classList.remove("is-drop-target");
+            }
+        });
+        item.addEventListener("drop", (event: DragEvent) => {
+            event.preventDefault();
+            item.classList.remove("is-drop-target");
+            const window_group = this.find_window_group(window_group_id);
+            if (this.board.dragged_id !== null && window_group !== undefined) {
+                this.board.move_to_window_group(this.board.dragged_id, window_group);
+            }
+        });
+        return item;
+    }
+
+    private fill_window_item(item: HTMLElement, window_group: WindowGroup): void {
+        const list = TaskModel.window_group_list(this.board.document, window_group.id);
+        const is_current = list !== undefined && this.board.scope.kind === "group" && this.board.scope.group_id === list.id;
+        const is_here = this.board.context_group?.id === window_group.id;
+        item.classList.toggle("is-current", is_current);
+        item.setAttribute("aria-current", String(is_current));
+        item.title = is_here ? `${window_group.name}, the window group this view is in` : "";
+        const count = list === undefined ? 0 : TaskModel.open_count(this.board.document, list.id);
+        item.replaceChildren(
+            Dom.icon(Icons.WINDOW, "nav-icon"),
+            Dom.element("span", "nav-title", window_group.name),
+            Dom.element("span", "nav-count", count === 0 ? "" : String(count)),
+        );
+    }
+
+    private find_window_group(window_group_id: string): WindowGroup | undefined {
+        return this.board.window_groups().find((window_group: WindowGroup) => window_group.id === window_group_id);
     }
 
     private make_item(group_id: string): HTMLElement {
@@ -157,7 +269,7 @@ export class GroupColumn {
             { kind: "item", label: "Rename", icon: Icons.PENCIL, action: () => this.start_rename(group_id) },
             {
                 kind: "item",
-                label: is_default ? "Default group" : "Make default group",
+                label: is_default ? "Default list" : "Make default list",
                 icon: Icons.STAR,
                 is_checked: is_default,
                 action: () => {
@@ -169,7 +281,7 @@ export class GroupColumn {
             { kind: "separator" },
             {
                 kind: "item",
-                label: "Delete group…",
+                label: "Delete list…",
                 icon: Icons.TRASH,
                 is_destructive: true,
                 action: () => {
@@ -196,7 +308,7 @@ export class GroupColumn {
         this.renaming_id = group_id;
         const input = Dom.element("input", "rename-input");
         input.value = group.title;
-        input.setAttribute("aria-label", "Group name");
+        input.setAttribute("aria-label", "List name");
         let is_done = false;
         const finish = (is_saved: boolean): void => {
             if (is_done) {
@@ -271,9 +383,9 @@ export class GroupColumn {
 
     private static free_title(list_groups: TaskGroup[]): string {
         const set_titles = new Set(list_groups.map((group: TaskGroup) => group.title.toLocaleLowerCase()));
-        let title = "New group";
+        let title = "New list";
         for (let number = 2; set_titles.has(title.toLocaleLowerCase()); number += 1) {
-            title = `New group ${number}`;
+            title = `New list ${number}`;
         }
         return title;
     }
